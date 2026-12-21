@@ -31,6 +31,8 @@ interface Stats {
   weekly?: boolean;
   delivery?: Record<string, { status: 'sent' | 'failed' | 'skipped'; tries: number; error?: string }>;
   rerankFallback?: boolean;
+  fetchTries?: number;
+  retryAt?: string;
 }
 
 interface Ctx {
@@ -42,6 +44,7 @@ interface Ctx {
   log: { t: string; m: string }[];
   deadline: number;
   stop: boolean;
+  force: boolean;
   profile?: string;
 }
 
@@ -56,6 +59,9 @@ export interface TickResult {
 }
 
 const MAX_ERRORS = 6;
+/** arXiv's feed can update late: keep checking every 30 minutes for up to 6 hours. */
+const MAX_FETCH_TRIES = 12;
+const FETCH_RETRY_MS = 30 * 60_000;
 
 function log(ctx: Ctx, m: string) {
   ctx.log.push({ t: new Date().toISOString(), m });
@@ -101,6 +107,8 @@ export async function tick(env: Env, opts: { budgetMs: number; force?: boolean; 
     run = (await getRun(env, date))!;
   }
   if (['done', 'skipped', 'failed'].includes(run.status)) return result(run);
+  const retryAt = parseJSON<Stats>(run.stats, {}).retryAt;
+  if (run.status === 'pending' && retryAt && retryAt > now.toISOString() && !opts.force) return result(run);
 
   const leaseUntil = new Date(Date.now() + opts.budgetMs + 60_000).toISOString();
   const got = await env.DB.prepare(
@@ -114,6 +122,7 @@ export async function tick(env: Env, opts: { budgetMs: number; force?: boolean; 
     log: parseJSON(run.log, []),
     deadline: Date.now() + opts.budgetMs,
     stop: false,
+    force: Boolean(opts.force),
   };
   if (ctx.run.status === 'pending') ctx.run.status = 'running';
 
@@ -181,9 +190,8 @@ async function stageFetch(ctx: Ctx): Promise<Stage> {
   const prev = await env.DB.prepare(`SELECT stats FROM runs WHERE run_date < ? AND status = 'done' ORDER BY run_date DESC LIMIT 1`).bind(date).first<{ stats: string }>();
   const prevIds = new Set(parseJSON<{ firstIds?: string[] }>(prev?.stats, {}).firstIds ?? []);
   const firstIds = listing.slice(0, 5).map((c) => c.id);
-  if (listing.length && firstIds.every((id) => prevIds.has(id))) {
-    log(ctx, 'arXiv listing has not changed since the last run; nothing new today.');
-    return skipOrWeekly(ctx);
+  if (!listing.length || firstIds.every((id) => prevIds.has(id))) {
+    return waitForListing(ctx, listing.length ? 'arXiv listing has not changed since the last run' : 'arXiv listing is empty');
   }
   (ctx.stats as Stats & { firstIds?: string[] }).firstIds = firstIds;
 
@@ -202,6 +210,7 @@ async function stageFetch(ctx: Ctx): Promise<Stage> {
   all = all.filter((c) => !featured.has(c.id) && !kw.some((k) => `${c.title} ${c.abstract}`.toLowerCase().includes(k)));
 
   ctx.stats.fetched = listing.length;
+  delete ctx.stats.retryAt;
   ctx.stats.hf = hf.length;
   ctx.stats.candidates = all.length;
   log(ctx, `Fetched ${listing.length} arXiv + ${hf.length} Hugging Face papers → ${all.length} new candidates.`);
@@ -216,6 +225,21 @@ async function stageFetch(ctx: Ctx): Promise<Stage> {
       c.hf_upvotes ?? 0, c.code_url ?? null, c.thumb_url ?? null)));
   }
   return 'embed';
+}
+
+/** The feed is not updated yet: try again later instead of giving up for the day. */
+function waitForListing(ctx: Ctx, why: string): Stage {
+  const tries = (ctx.stats.fetchTries ?? 0) + 1;
+  ctx.stats.fetchTries = tries;
+  if (tries >= MAX_FETCH_TRIES) {
+    log(ctx, `${why}; giving up for today after ${tries} checks (arXiv does not publish on weekends or holidays).`);
+    return skipOrWeekly(ctx);
+  }
+  const at = new Date(Date.now() + FETCH_RETRY_MS);
+  ctx.stats.retryAt = at.toISOString();
+  ctx.run.status = 'pending';
+  log(ctx, `${why}; will check again at ${at.toISOString().slice(11, 16)} UTC (check ${tries}/${MAX_FETCH_TRIES}).`);
+  return 'fetch';
 }
 
 function skipOrWeekly(ctx: Ctx): Stage {

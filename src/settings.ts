@@ -68,7 +68,7 @@ export const DEFAULT_SETTINGS: Settings = {
   feedbackWeight: 0.15,
   timezone: 'UTC',
   runHour: 5,
-  runMinute: 0,
+  runMinute: 30,
   model: 'deepseek-flash',
   thinking: false,
   temperature: 0.3,
