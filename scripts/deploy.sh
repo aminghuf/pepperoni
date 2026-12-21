@@ -34,7 +34,8 @@ fi
 # 2. Schema
 $W d1 migrations apply "$DB" --remote
 
-# 3. Worker
+# 3. Worker (static files are bundled into the code)
+node scripts/build-assets.mjs
 $W deploy
 
 # 4. Secrets (only the non-empty ones; others can be set in the dashboard:

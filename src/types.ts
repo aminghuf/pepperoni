@@ -1,7 +1,6 @@
 export interface Env {
   DB: D1Database;
   AI: Ai;
-  ASSETS: Fetcher;
   EMAIL?: { send(message: Record<string, unknown>): Promise<{ messageId: string }> };
   DEEPSEEK_API_KEY?: string;
   ADMIN_PASSWORD?: string;

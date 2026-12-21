@@ -14,6 +14,7 @@ import { sendEmailDigest } from './deliver/email';
 import { sendTelegramDigest } from './deliver/telegram';
 import type { WeeklyContent } from './prompts';
 import { isArxivId, isYmd, localParts, parseJSON, sleep } from './util';
+import { ASSETS } from './assets.generated';
 import { ArchivePage, FeedPage, NotFound, PaperPage, SearchPage, WeeklyPage } from './views/public';
 import { Dashboard, InterestsPage, LoginPage, PreviewPage, SettingsPage } from './views/admin';
 
@@ -24,6 +25,21 @@ async function page(c: C, el: unknown, status = 200) {
   const body = await (el as { toString(): string | Promise<string> }).toString();
   return c.html(`<!DOCTYPE html>${body}`, status as 200);
 }
+
+// ------------------------------------------------------------ static files
+// Bundled into the Worker (see scripts/build-assets.mjs). URLs carry ?v=N, so cache long.
+app.use('*', async (c, next) => {
+  const a = c.req.method === 'GET' ? ASSETS[c.req.path] : undefined;
+  if (!a) return next();
+  const etag = `"${a.etag}"`;
+  const headers = {
+    'Content-Type': a.type,
+    ETag: etag,
+    'Cache-Control': c.req.path === '/sw.js' ? 'no-cache' : 'public, max-age=86400, stale-while-revalidate=604800',
+  };
+  if (c.req.header('If-None-Match') === etag) return new Response(null, { status: 304, headers });
+  return new Response(a.body, { headers });
+});
 
 // ------------------------------------------------------------ edge cache
 // Public pages are cached at the edge under a version key; each finished run

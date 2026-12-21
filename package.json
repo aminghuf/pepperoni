@@ -3,12 +3,13 @@
   "version": "1.0.0",
   "description": "Daily personalized research-paper feed for feed.aminghuf.com (Cloudflare Workers + D1 + DeepSeek)",
   "scripts": {
-    "dev": "wrangler dev",
-    "dev:mock": "wrangler dev -c wrangler.mock.jsonc --persist-to .wrangler/mock --var MOCK_LLM:1 --var MOCK_AI:1 --var MOCK_SOURCES:1",
+    "dev": "npm run build:assets && wrangler dev",
+    "dev:mock": "npm run build:assets && wrangler dev -c wrangler.mock.jsonc --persist-to .wrangler/mock --var MOCK_LLM:1 --var MOCK_AI:1 --var MOCK_SOURCES:1",
     "db:migrate:local": "wrangler d1 migrations apply aminghuf-feed --local -c wrangler.mock.jsonc --persist-to .wrangler/mock",
-    "test": "vitest run",
-    "typecheck": "tsc -p .",
-    "deploy": "bash scripts/deploy.sh"
+    "test": "npm run build:assets && vitest run",
+    "typecheck": "npm run build:assets && tsc -p .",
+    "deploy": "bash scripts/deploy.sh",
+    "build:assets": "node scripts/build-assets.mjs"
   },
   "license": "MIT",
   "dependencies": {
