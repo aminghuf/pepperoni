@@ -4,8 +4,8 @@
   "description": "Daily personalized research-paper feed for feed.aminghuf.com (Cloudflare Workers + D1 + DeepSeek)",
   "scripts": {
     "dev": "wrangler dev",
-    "dev:mock": "wrangler dev --var MOCK_LLM:1 --var MOCK_AI:1 --var MOCK_SOURCES:1",
-    "db:migrate:local": "wrangler d1 migrations apply aminghuf-feed --local",
+    "dev:mock": "wrangler dev -c wrangler.mock.jsonc --persist-to .wrangler/mock --var MOCK_LLM:1 --var MOCK_AI:1 --var MOCK_SOURCES:1",
+    "db:migrate:local": "wrangler d1 migrations apply aminghuf-feed --local -c wrangler.mock.jsonc --persist-to .wrangler/mock",
     "test": "vitest run",
     "typecheck": "tsc -p .",
     "deploy": "bash scripts/deploy.sh"
@@ -16,6 +16,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^26.6.12",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2",
     "wrangler": "^4.176.0"
