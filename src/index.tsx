@@ -11,7 +11,7 @@ import { scorePaper, type Vec } from './rank';
 import { lookupArxiv } from './sources/arxiv';
 import { buildRss } from './rss';
 import { sendEmailDigest } from './deliver/email';
-import { sendTelegramDigest } from './deliver/telegram';
+import { sendTelegramChannel, sendTelegramDigest } from './deliver/telegram';
 import type { WeeklyContent } from './prompts';
 import { isArxivId, isYmd, localParts, parseJSON, sleep } from './util';
 import { ASSETS } from './assets.generated';
@@ -287,6 +287,8 @@ app.get('/admin', async (c) => {
     ['Email binding', Boolean(c.env.EMAIL) || !s.emailEnabled, 'add send_email to wrangler.jsonc and onboard the domain to Email Sending'],
     ['Telegram bot token', Boolean(c.env.TELEGRAM_BOT_TOKEN) || !s.telegramEnabled, 'run: npx wrangler secret put TELEGRAM_BOT_TOKEN'],
     ['Telegram chat ID', Boolean(s.telegramChatId) || !s.telegramEnabled, 'set it in Settings → Delivery'],
+    ['Telegram channel ID', Boolean(s.telegramChannelId) || !s.telegramChannelEnabled, 'set it in Settings → Delivery'],
+    ['Telegram bot token (channel)', Boolean(c.env.TELEGRAM_BOT_TOKEN) || !s.telegramChannelEnabled, 'run: npx wrangler secret put TELEGRAM_BOT_TOKEN'],
     ['Interests', interests.some((i) => i.kind === 'topic' || i.kind === 'seed'), 'add at least one topic'],
     ['OpenAlex key (older papers)', Boolean(c.env.OPENALEX_API_KEY) || !s.classicsEnabled, 'optional: without a free key, the weekly older-papers search shares a small keyless budget'],
   ];
@@ -328,10 +330,16 @@ app.post('/admin/api/feedback', async (c) => {
 app.post('/admin/api/test/:channel', async (c) => {
   const s = await getSettings(c.env, true);
   const date = (await latestDate(c.env)) ?? localParts(new Date(), s.timezone).date;
-  const items = (await itemsForDate(c.env, date)).slice(0, 3);
+  const all = await itemsForDate(c.env, date);
+  const items = all.slice(0, 3);
   try {
-    if (c.req.param('channel') === 'email') await sendEmailDigest(c.env, { ...s, siteTitle: `[Test] ${s.siteTitle}` }, date, items, null);
-    else await sendTelegramDigest(c.env, { ...s, siteTitle: `[Test] ${s.siteTitle}` }, date, items, null);
+    const ch = c.req.param('channel');
+    if (ch === 'email') await sendEmailDigest(c.env, { ...s, siteTitle: `[Test] ${s.siteTitle}` }, date, items, null);
+    else if (ch === 'channel') {
+      // A real post (public): the whole latest edition, as the daily run would publish it.
+      await sendTelegramChannel(c.env, s, date, all, null);
+      return c.json({ ok: true, message: `Posted ${all.length} papers from ${date} to ${s.telegramChannelId}.` });
+    } else await sendTelegramDigest(c.env, { ...s, siteTitle: `[Test] ${s.siteTitle}` }, date, items, null);
     return c.json({ ok: true, message: `Sent (${items.length} papers from ${date}).` });
   } catch (e) {
     return c.json({ ok: false, message: (e as Error).message }, 500);

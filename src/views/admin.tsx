@@ -40,7 +40,7 @@ export const AdminLayout: FC<{ s: Settings; path: string; title: string; childre
         {children}
       </main>
       <script src="/app.js?v=6" defer></script>
-      <script src="/admin.js?v=6" defer></script>
+      <script src="/admin.js?v=7" defer></script>
     </body>
   </html>
 );
@@ -105,6 +105,7 @@ export const Dashboard: FC<{ s: Settings; runs: RunRow[]; today: string; checks:
           <div class="btn-row">
             <button class="btn ghost small" data-test="email">Send test email</button>
             <button class="btn ghost small" data-test="telegram">Send test Telegram</button>
+            <button class="btn ghost small" data-test="channel" data-confirm="This posts publicly to your channel. Continue?">Post today to channel</button>
           </div>
           <p class="muted small" id="test-out" />
         </div>
@@ -265,8 +266,12 @@ export const SettingsPage: FC<{ s: Settings; flash?: string }> = ({ s, flash }) 
         </div>
         <label class="check"><input type="checkbox" name="telegramEnabled" checked={s.telegramEnabled} /> Telegram</label>
         <div class="grid-3">
-          <Field label="Chat ID" hint="@channelname, or a numeric chat ID"><input name="telegramChatId" value={s.telegramChatId} /></Field>
+          <Field label="Chat ID" hint="Your private chat with the bot: full digest"><input name="telegramChatId" value={s.telegramChatId} /></Field>
           <Field label="Public channel link" hint="Shown in the site footer (optional)"><input name="telegramChannelUrl" value={s.telegramChannelUrl} /></Field>
+        </div>
+        <label class="check"><input type="checkbox" name="telegramChannelEnabled" checked={s.telegramChannelEnabled} /> Post every day's papers to the public channel (the bot must be a channel admin)</label>
+        <div class="grid-3">
+          <Field label="Channel ID" hint="@channelname, or -100… numeric ID"><input name="telegramChannelId" value={s.telegramChannelId} placeholder="@yourchannel" /></Field>
         </div>
       </fieldset>
 

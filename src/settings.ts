@@ -39,6 +39,9 @@ export interface Settings {
   telegramEnabled: boolean;
   telegramChatId: string;
   telegramChannelUrl: string;
+  /** Public channel post: every paper of the day, linked to the site. */
+  telegramChannelEnabled: boolean;
+  telegramChannelId: string;
   // Weekly
   weeklyEnabled: boolean;
   weeklyDay: number; // 0 = Sunday
@@ -93,6 +96,8 @@ export const DEFAULT_SETTINGS: Settings = {
   telegramEnabled: false,
   telegramChatId: '',
   telegramChannelUrl: '',
+  telegramChannelEnabled: false,
+  telegramChannelId: '',
   weeklyEnabled: true,
   weeklyDay: 5,
   classicsEnabled: true,

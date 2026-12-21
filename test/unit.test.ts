@@ -263,3 +263,25 @@ describe('English-only with on-demand Persian', () => {
     expect(DEFAULT_SETTINGS.persianMode).toBe('onDemand');
   });
 });
+
+describe('Telegram channel post', () => {
+  it('lists every paper with links, older papers separately, under the size limit', async () => {
+    const { buildTelegramChannel } = await import('../src/deliver/telegram');
+    const mk = (i: number, kind = 'daily'): Item => ({
+      id: `2612.${String(20000 + i)}`, run_date: '2026-12-21', rank: kind === 'classic' ? 100 + i : i, status: 'ready', attempts: 0, deep: 0,
+      title: `Paper ${i} <b>`, abstract: 'a', authors: ['A'], categories: [], hf_upvotes: 0, code_url: null, thumb_url: null, score_sim: 0.5,
+      score_llm: 8, score: 0.8, topic: 'Quant trading', reason: null, summary: { ...mockSummary('T'), fa: null }, model: 'm', prompt_version: 'v2',
+      created_at: '', kind, year: kind === 'classic' ? 2021 : null, citations: kind === 'classic' ? 500 : null,
+    });
+    const items = [...Array.from({ length: 10 }, (_, i) => mk(i + 1)), mk(1, 'classic')];
+    const msgs = buildTelegramChannel(DEFAULT_SETTINGS, '2026-12-21', items, null);
+    const all = msgs.join('\n');
+    for (const m of msgs) expect(m.length).toBeLessThanOrEqual(4096);
+    expect(all).toContain('10 papers picked today');
+    expect(all).toContain('href="https://feed.aminghuf.com/paper/2612.20001"');
+    expect(all).toContain('href="https://feed.aminghuf.com/day/2026-12-21"');
+    expect(all).toContain('Paper 1 &lt;b&gt;');
+    expect(all).toContain('Worth revisiting');
+    expect(all.indexOf('<b>10.</b>')).toBeLessThan(all.indexOf('Worth revisiting'));
+  });
+});

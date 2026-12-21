@@ -15,7 +15,7 @@ import {
 import { ensureInterests, getInterests, getRun, itemsForDate } from './db';
 import { addDays, localParts, parseJSON, pool } from './util';
 import { sendEmailDigest } from './deliver/email';
-import { sendTelegramDigest } from './deliver/telegram';
+import { sendTelegramChannel, sendTelegramDigest } from './deliver/telegram';
 
 export type Stage = 'fetch' | 'embed' | 'rerank' | 'classics' | 'summarize' | 'weekly' | 'deliver' | 'done';
 export const STAGES: Stage[] = ['fetch', 'embed', 'rerank', 'classics', 'summarize', 'weekly', 'deliver', 'done'];
@@ -578,6 +578,7 @@ async function stageDeliver(ctx: Ctx): Promise<Stage> {
   const channels: [string, boolean, () => Promise<void>][] = [
     ['email', s.emailEnabled, () => sendEmailDigest(env, s, date, items, weekly)],
     ['telegram', s.telegramEnabled, () => sendTelegramDigest(env, s, date, items, weekly)],
+    ['channel', s.telegramChannelEnabled, () => sendTelegramChannel(env, s, date, items, weekly)],
   ];
   let waiting = false;
   for (const [name, enabled, send] of channels) {
