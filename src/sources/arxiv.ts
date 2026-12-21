@@ -1,5 +1,5 @@
 import type { Candidate } from '../types';
-import { decodeEntities, squash } from '../util';
+import { decodeEntities, delatex, squash } from '../util';
 
 const UA = 'feed.aminghuf.com research digest (Cloudflare Worker)';
 
@@ -36,7 +36,7 @@ export function parseArxivRss(xml: string): Candidate[] {
     if (absIdx >= 0) desc = desc.slice(absIdx + 'Abstract:'.length);
     const abstract = squash(desc.replace(/<[^>]+>/g, ' '));
     const creators = decodeEntities(tag(block, 'dc:creator') ?? '');
-    const authors = creators.split(/,\s*|\s+and\s+/).map(squash).filter(Boolean);
+    const authors = creators.split(/,\s*|\s+and\s+/).map((x) => delatex(squash(x))).filter(Boolean);
     const categories = [...block.matchAll(/<category(?:\s[^>]*)?>([\s\S]*?)<\/category>/g)].map((m) => squash(decodeEntities(m[1])));
     const announce = squash(tag(block, 'arxiv:announce_type') ?? (desc.match(/Announce Type:\s*([\w-]+)/)?.[1] ?? 'new'));
     if (!title || !abstract) continue;
@@ -62,7 +62,7 @@ export function parseArxivAtom(xml: string): Candidate[] {
   return xml.split('<entry>').slice(1).map((raw) => {
     const block = raw.split('</entry>')[0];
     const id = (tag(block, 'id') ?? '').match(/abs\/(.+?)(v\d+)?$/)?.[1] ?? '';
-    const authors = [...block.matchAll(/<name>([\s\S]*?)<\/name>/g)].map((m) => squash(decodeEntities(m[1])));
+    const authors = [...block.matchAll(/<name>([\s\S]*?)<\/name>/g)].map((m) => delatex(squash(decodeEntities(m[1]))));
     const categories = [...block.matchAll(/<category[^>]*term="([^"]+)"/g)].map((m) => m[1]);
     return {
       id,
@@ -106,14 +106,18 @@ export interface FullText {
 
 /** Extract readable text and the first figure from an arXiv HTML (LaTeXML) page. */
 export function extractArxivHtml(html: string, pageUrl: string, maxChars: number): FullText {
-  let base = pageUrl.endsWith('/') ? pageUrl : `${pageUrl}/`;
+  // arXiv's image paths already include the versioned folder ("2612.31031v1/x1.png"),
+  // so resolve them against the page URL as served, not a guessed directory.
+  let base = pageUrl;
   const baseTag = html.match(/<base\s+href="([^"]+)"/i)?.[1];
   if (baseTag) base = new URL(baseTag, pageUrl).toString();
 
+  // First real figure image: skip inline data: icons and SVGs (Telegram cannot show them).
   let figure: string | null = null;
-  const fig = html.match(/<figure[^>]*>[\s\S]*?<img[^>]+src="([^"]+)"/i);
-  if (fig) {
-    try { figure = new URL(fig[1], base).toString(); } catch { figure = null; }
+  for (const m of html.matchAll(/<figure[^>]*>([\s\S]*?)<\/figure>/gi)) {
+    const src = m[1].match(/<img[^>]+src="([^"]+)"/i)?.[1];
+    if (!src || src.startsWith('data:') || /\.svg(\?|$)/i.test(src)) continue;
+    try { figure = new URL(src, base).toString(); break; } catch { /* try the next one */ }
   }
 
   let body = html;

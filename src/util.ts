@@ -37,6 +37,17 @@ export function decodeEntities(s: string): string {
     .replace(/&amp;/g, '&');
 }
 
+const ACCENTS: Record<string, string> = { '"': '\u0308', "'": '\u0301', '`': '\u0300', '^': '\u0302', '~': '\u0303', '=': '\u0304', '.': '\u0307', c: '\u0327', v: '\u030C', u: '\u0306', H: '\u030B' };
+
+/** Turn LaTeX accents arXiv sometimes leaves in names ("Isma\\\"el", {\\'e}) into real letters. */
+export function delatex(s: string): string {
+  return s
+    .replace(/\{?\\([`'^"~=.]|[cvuH](?=[\s{]))\s*\{?\s*([A-Za-z]|\\i)\s*\}?\}?/g, (_, acc: string, ch: string) =>
+      ((ch === '\\i' ? 'i' : ch) + ACCENTS[acc]).normalize('NFC'))
+    .replace(/\{\\ss\}|\\ss\b/g, 'ß').replace(/\{\\o\}|\\o\b/g, 'ø').replace(/\{\\O\}/g, 'Ø').replace(/\{\\aa\}/g, 'å').replace(/\{\\ae\}/g, 'æ')
+    .replace(/\{([^{}\\]*)\}/g, '$1');
+}
+
 export function squash(s: string): string {
   return s.replace(/\s+/g, ' ').trim();
 }
