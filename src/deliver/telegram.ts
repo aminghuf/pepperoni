@@ -13,9 +13,12 @@ export function buildTelegram(s: Settings, date: string, items: Item[], weekly: 
   if (weekly) {
     blocks.push(`🗞 <b>Weekly: ${e(weekly.en.title)}</b>\n${e(weekly.en.body.slice(0, 900))}\n\n‏<b>${e(weekly.fa.title)}</b>\n‏${e(weekly.fa.body.slice(0, 900))}`);
   }
-  for (const it of items) {
+  const ordered = [...items.filter((i) => i.kind !== 'classic'), ...items.filter((i) => i.kind === 'classic')];
+  let classicHeader = false;
+  for (const it of ordered) {
     const sm = it.summary;
-    const lines = [`<b>${it.rank}. ${e(it.title)}</b>`];
+    if (it.kind === 'classic' && !classicHeader) { blocks.push('📜 <b>Worth revisiting</b> · older, well-cited papers'); classicHeader = true; }
+    const lines = [`<b>${it.kind === 'classic' ? `${it.year} · ${(it.citations ?? 0).toLocaleString('en')} citations` : `${it.rank}.`} ${e(it.title)}</b>`];
     if (it.topic) lines.push(`<i>${e(it.topic)}</i>`);
     if (sm) {
       lines.push(`🇬🇧 ${e(sm.en.tldr)}`);

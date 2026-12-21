@@ -20,12 +20,12 @@ export function buildEmail(s: Settings, date: string, items: Item[], weekly: Wee
       </div>
     </td></tr><tr><td style="height:16px"></td></tr>` : '';
 
-  const cards = items.map((it) => {
+  const card = (it: Item) => {
     const sm = it.summary;
     const link = `${url}/paper/${encodeURIComponent(it.id)}`;
     return `
     <tr><td style="padding:18px 24px;border:1px solid #e7e5e4;border-radius:10px;background:#ffffff;">
-      <div style="font:600 12px/1.4 Arial;color:#78716c;">#${it.rank}${it.topic ? ` · ${e(it.topic)}` : ''}${sm ? ` · ${sm.read_minutes} min read` : ''}</div>
+      <div style="font:600 12px/1.4 Arial;color:#78716c;">${it.kind === 'classic' ? `${it.year ?? ''} · ${(it.citations ?? 0).toLocaleString('en')} citations` : `#${it.rank}`}${it.topic ? ` · ${e(it.topic)}` : ''}${sm ? ` · ${sm.read_minutes} min read` : ''}</div>
       <h3 style="margin:6px 0 4px;font:600 18px/1.35 Georgia,serif;"><a href="${link}" style="color:#1c1917;text-decoration:none;">${e(it.title)}</a></h3>
       <div style="font:13px/1.4 Arial;color:#78716c;margin-bottom:10px;">${e(shortAuthors(it.authors))}</div>
       ${sm ? `
@@ -44,7 +44,12 @@ export function buildEmail(s: Settings, date: string, items: Item[], weekly: Wee
         ${it.code_url ? `&nbsp;·&nbsp;<a href="${e(it.code_url)}" style="color:#c2410c;">Code</a>` : ''}
       </div>
     </td></tr><tr><td style="height:12px"></td></tr>`;
-  }).join('');
+  };
+  const daily = items.filter((i) => i.kind !== 'classic');
+  const classics = items.filter((i) => i.kind === 'classic');
+  const cards = daily.map(card).join('') + (classics.length
+    ? `<tr><td style="padding:14px 4px 8px;font:600 18px Georgia,serif;color:#1c1917;">Worth revisiting <span style="font:13px Arial;color:#78716c;">older, well-cited papers in your areas</span></td></tr>${classics.map(card).join('')}`
+    : '');
 
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
 <body style="margin:0;background:#f5f5f4;">
@@ -53,7 +58,7 @@ export function buildEmail(s: Settings, date: string, items: Item[], weekly: Wee
   <tr><td style="padding:0 4px 18px;">
     <div style="font:600 13px Arial;letter-spacing:.1em;text-transform:uppercase;color:#c2410c;">${e(s.siteTitle)}</div>
     <div style="font:600 26px/1.25 Georgia,serif;color:#1c1917;margin-top:6px;">${e(fmtDate(date))}</div>
-    <div style="font:14px Arial;color:#78716c;margin-top:4px;">${items.length} papers picked for you · <a href="${url}/day/${date}" style="color:#c2410c;">open in browser</a></div>
+    <div style="font:14px Arial;color:#78716c;margin-top:4px;">${items.filter((i) => i.kind !== 'classic').length} papers picked for you · <a href="${url}/day/${date}" style="color:#c2410c;">open in browser</a></div>
   </td></tr>
   ${weeklyHtml}${cards}
   <tr><td style="font:12px Arial;color:#a8a29e;padding:12px 4px;">Generated with DeepSeek from arXiv and Hugging Face papers. Summaries can contain mistakes: check the paper before relying on a number.</td></tr>

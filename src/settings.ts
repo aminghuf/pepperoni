@@ -42,6 +42,10 @@ export interface Settings {
   // Weekly
   weeklyEnabled: boolean;
   weeklyDay: number; // 0 = Sunday
+  classicsEnabled: boolean;
+  classicsCount: number;
+  classicsMinCitations: number;
+  classicsFromYear: number;
   // Display
   defaultLang: 'en' | 'fa' | 'both';
   // Internal
@@ -88,6 +92,10 @@ export const DEFAULT_SETTINGS: Settings = {
   telegramChannelUrl: '',
   weeklyEnabled: true,
   weeklyDay: 5,
+  classicsEnabled: true,
+  classicsCount: 3,
+  classicsMinCitations: 50,
+  classicsFromYear: 2015,
   defaultLang: 'both',
   cacheVersion: 1,
 };
@@ -147,6 +155,9 @@ export function coerceSettings(form: Record<string, string | string[] | undefine
   if (p.runHour !== undefined) p.runHour = clamp(Math.round(p.runHour), 0, 23);
   if (p.runMinute !== undefined) p.runMinute = clamp(Math.round(p.runMinute), 0, 59);
   if (p.weeklyDay !== undefined) p.weeklyDay = clamp(Math.round(p.weeklyDay), 0, 6);
+  if (p.classicsCount !== undefined) p.classicsCount = clamp(Math.round(p.classicsCount), 0, 10);
+  if (p.classicsMinCitations !== undefined) p.classicsMinCitations = clamp(Math.round(p.classicsMinCitations), 0, 100000);
+  if (p.classicsFromYear !== undefined) p.classicsFromYear = clamp(Math.round(p.classicsFromYear), 1990, 2100);
   if (p.temperature !== undefined) p.temperature = clamp(p.temperature, 0, 1.5);
   if (p.defaultLang !== undefined && !['en', 'fa', 'both'].includes(p.defaultLang)) delete p.defaultLang;
   return p;

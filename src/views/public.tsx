@@ -54,13 +54,13 @@ const DeepDive: FC<{ sm: Summary }> = ({ sm }) => {
   );
 };
 
-export const PaperCard: FC<{ it: Item; admin?: boolean; fb?: number; open?: boolean }> = ({ it, admin, fb, open }) => {
+export const PaperCard: FC<{ it: Item; admin?: boolean; fb?: number; open?: boolean; num?: number }> = ({ it, admin, fb, open, num }) => {
   const sm = it.summary;
   const tags = [...new Set([...(it.topic ? [it.topic] : []), ...(sm?.tags ?? [])])].slice(0, 4);
   const lvl = sm ? LEVEL[sm.difficulty as 1 | 2 | 3] : null;
   return (
     <article class="card" id={`p-${it.id}`} data-id={it.id} tabindex={-1}>
-      <div class="card-rank" aria-hidden="true">{pad(it.rank)}</div>
+      <div class="card-rank" aria-hidden="true">{pad(num ?? it.rank)}</div>
       <div class="card-main">
         <div class="card-meta">
           {tags.map((t) => <Chip label={t} />)}
@@ -68,6 +68,7 @@ export const PaperCard: FC<{ it: Item; admin?: boolean; fb?: number; open?: bool
           {sm ? <span class="meta-txt">{sm.read_minutes} min</span> : null}
           {lvl ? <span class="meta-txt"><span class="l-en">{lvl[0]}</span><span class="l-fa" dir="rtl">{lvl[1]}</span></span> : null}
           {it.hf_upvotes ? <span class="meta-txt" title="Hugging Face upvotes">▲ {it.hf_upvotes}</span> : null}
+          {it.kind === 'classic' && it.year ? <span class="meta-txt badge classic" title="Older paper worth revisiting">{it.year} · {(it.citations ?? 0).toLocaleString('en')} citations</span> : null}
           {it.deep ? <span class="meta-txt badge" title="Summarised from the full paper, not just the abstract">full text</span> : null}
         </div>
         <h2 class="card-title"><a href={`/paper/${it.id}`}>{it.title}</a></h2>
@@ -152,7 +153,10 @@ interface FeedProps {
   home: boolean;
 }
 
-export const FeedPage: FC<FeedProps> = ({ s, date, items, admin, fb, stats, interests, weekly, nav, home }) => (
+export const FeedPage: FC<FeedProps> = ({ s, date, items: all, admin, fb, stats, interests, weekly, nav, home }) => {
+  const items = all.filter((i) => i.kind !== 'classic');
+  const classics = all.filter((i) => i.kind === 'classic');
+  return (
   <Layout s={s} path={home ? '/' : `/day/${date}`} admin={admin} title={home ? undefined : date ? fmtDate(date) : undefined}>
     <section class={`hero ${home ? '' : 'hero-small'}`}>
       <div class="wrap">
@@ -193,12 +197,22 @@ export const FeedPage: FC<FeedProps> = ({ s, date, items, admin, fb, stats, inte
           </div>
           <div class="cards">{items.map((it) => <PaperCard it={it} admin={admin} fb={fb.get(it.id)} />)}</div>
         </>
-      ) : (
+      ) : null}
+      {classics.length ? (
+        <section class="classics">
+          <div class="feed-head">
+            <h2 class="section-title"><span class="l-en">Worth revisiting</span><span class="l-fa" dir="rtl">ارزش دوباره خواندن</span></h2>
+            <span class="muted small"><span class="l-en">Older, well-cited papers in your areas</span><span class="l-fa" dir="rtl">مقاله‌های قدیمی‌تر و پراستناد در حوزه‌های شما</span></span>
+          </div>
+          <div class="cards">{classics.map((it, i) => <PaperCard it={it} admin={admin} fb={fb.get(it.id)} num={i + 1} />)}</div>
+        </section>
+      ) : null}
+      {!items.length && !classics.length ? (
         <div class="empty">
           <h2>The first edition is being prepared</h2>
           <p class="muted">Papers are fetched every morning. Check back soon, or subscribe by RSS.</p>
         </div>
-      )}
+      ) : null}
       <nav class="day-nav">
         {nav.prev ? <a href={`/day/${nav.prev}`}>← {nav.prev}</a> : <span />}
         <a href="/archive">Archive</a>
@@ -212,13 +226,14 @@ export const FeedPage: FC<FeedProps> = ({ s, date, items, admin, fb, stats, inte
             <li><b>Collect</b><span>Every morning, new papers from {s.categories.length} arXiv categories and Hugging Face Daily Papers.</span></li>
             <li><b>Match</b><span>Each abstract is embedded and compared with the interest profile; thumbs up and down sharpen it over time.</span></li>
             <li><b>Curate</b><span>DeepSeek re-ranks the top {s.rerankPool} for novelty and usefulness, keeping the list varied.</span></li>
-            <li><b>Explain</b><span>The top {s.dailyCount} get a TL;DR, a plain-language explanation and a deep dive, in English and Persian.</span></li>
+            <li><b>Explain</b><span>The top {s.dailyCount} get a TL;DR, a plain-language explanation and a deep dive, in English and Persian. Once a week, a few older, well-cited papers join them.</span></li>
           </ol>
         </section>
       ) : null}
     </div>
   </Layout>
-);
+  );
+};
 
 export const PaperPage: FC<{ s: Settings; it: Item; admin: boolean; fb?: number; siblings: Item[] }> = ({ s, it, admin, fb, siblings }) => (
   <Layout s={s} path={`/paper/${it.id}`} admin={admin} title={it.title} description={it.summary?.en.tldr ?? it.abstract.slice(0, 200)}

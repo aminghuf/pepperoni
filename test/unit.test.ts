@@ -12,6 +12,7 @@ import { buildRss } from '../src/rss';
 import { localParts, addDays, isArxivId } from '../src/util';
 import { isPeak, costOf } from '../src/llm';
 import type { Item } from '../src/types';
+import { parseOpenAlex, rebuildAbstract } from '../src/sources/openalex';
 
 describe('arXiv parsing', () => {
   it('parses the RSS listing', () => {
@@ -175,6 +176,7 @@ describe('delivery', () => {
     id: `2612.1000${i}`, run_date: '2026-12-21', rank: i, status: 'ready', attempts: 0, deep: 0, title: `Paper <${i}> & co`, abstract: 'abs',
     authors: ['A', 'B'], categories: ['cs.LG'], hf_upvotes: 0, code_url: null, thumb_url: null, score_sim: 0.5, score_llm: 8, score: 0.8,
     topic: 'Quant trading', reason: null, summary: mockSummary('T'), model: 'm', prompt_version: 'v1', created_at: '',
+    kind: 'daily', year: null, citations: null,
   });
   it('splits Telegram messages under the limit and escapes HTML', () => {
     const msgs = buildTelegram(DEFAULT_SETTINGS, '2026-12-21', Array.from({ length: 30 }, (_, i) => item(i + 1)), null);
@@ -195,5 +197,33 @@ describe('delivery', () => {
     expect(en).toContain('<rss version="2.0"');
     expect(fa).toContain('dir="rtl"');
     expect(fa).toContain('<language>fa</language>');
+  });
+});
+
+describe('OpenAlex (older papers)', () => {
+  it('rebuilds inverted-index abstracts', () => {
+    expect(rebuildAbstract({ world: [1], hello: [0], again: [2] })).toBe('hello world again');
+    expect(rebuildAbstract(null)).toBe('');
+  });
+  it('keeps only arXiv papers with an abstract', () => {
+    const long = Object.fromEntries('we study low rank adapters for large models and show strong results across many benchmarks with careful ablations'.split(' ').map((w, i) => [`${w}${i}`, [i]]));
+    const r = parseOpenAlex({ results: [
+      { title: 'LoRA', publication_year: 2021, cited_by_count: 9000, ids: { arxiv: 'https://arxiv.org/abs/2106.09685' }, authorships: [{ author: { display_name: 'Edward Hu' } }], abstract_inverted_index: long },
+      { title: 'No arXiv', publication_year: 2020, cited_by_count: 50, ids: {}, abstract_inverted_index: long },
+      { title: 'No abstract', publication_year: 2020, cited_by_count: 50, ids: { arxiv: 'https://arxiv.org/abs/2001.00001' }, abstract_inverted_index: null },
+    ] });
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ id: '2106.09685', year: 2021, citations: 9000, authors: ['Edward Hu'] });
+  });
+  it('renders older papers in their own section of the email', () => {
+    const base = { id: '2106.09685', run_date: '2026-12-18', rank: 101, status: 'ready', attempts: 0, deep: 0, title: 'LoRA', abstract: 'a', authors: ['E'], categories: [],
+      hf_upvotes: 0, code_url: null, thumb_url: null, score_sim: 0.5, score_llm: 0, score: 0.5, topic: 'LLM fine-tuning', reason: null, summary: mockSummary('LoRA'),
+      model: 'm', prompt_version: 'v1', created_at: '', kind: 'classic', year: 2021, citations: 9000 } as Item;
+    const e = buildEmail(DEFAULT_SETTINGS, '2026-12-18', [base], null);
+    expect(e.html).toContain('Worth revisiting');
+    expect(e.html).toContain('9,000 citations');
+    expect(e.html).toContain('0 papers picked for you');
+    const t = buildTelegram(DEFAULT_SETTINGS, '2026-12-18', [base], null).join('\n');
+    expect(t).toContain('Worth revisiting');
   });
 });

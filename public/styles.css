@@ -243,3 +243,7 @@ legend { font: 600 15px var(--sans); padding: 0 6px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 @media print { .masthead, .footer, .card-actions, .feed-tools { display: none; } details { display: block; } details > * { display: block !important; } }
+.backfill { align-items: center; border-top: 1px dashed var(--line); padding-top: 12px; }
+.backfill input { width: auto; margin-left: 6px; padding: 4px 8px; }
+.classics { margin-top: 34px; }
+.badge.classic { border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }

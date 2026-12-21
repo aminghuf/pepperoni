@@ -12,7 +12,7 @@ export function toItem(r: ItemRow): Item {
   };
 }
 
-const ITEM_COLS = 'id, run_date, rank, status, attempts, deep, title, abstract, authors, categories, hf_upvotes, code_url, thumb_url, score_sim, score_llm, score, topic, reason, summary, NULL AS embedding, model, prompt_version, created_at';
+const ITEM_COLS = 'id, run_date, rank, status, attempts, deep, title, abstract, authors, categories, hf_upvotes, code_url, thumb_url, score_sim, score_llm, score, topic, reason, summary, NULL AS embedding, model, prompt_version, created_at, kind, year, citations';
 
 export async function itemsForDate(env: Env, date: string): Promise<Item[]> {
   const r = await env.DB.prepare(`SELECT ${ITEM_COLS} FROM items WHERE run_date = ? AND status != 'pending' ORDER BY rank`).bind(date).all<ItemRow>();

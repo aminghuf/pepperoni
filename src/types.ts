@@ -6,6 +6,8 @@ export interface Env {
   ADMIN_PASSWORD?: string;
   SESSION_SECRET?: string;
   TELEGRAM_BOT_TOKEN?: string;
+  /** Optional free key from openalex.org for the weekly older-papers slot. */
+  OPENALEX_API_KEY?: string;
   /** "1" = fake LLM output (local development and tests). */
   MOCK_LLM?: string;
   /** "1" = fake embeddings (local development and tests). */
@@ -70,6 +72,9 @@ export interface ItemRow {
   model: string | null;
   prompt_version: string | null;
   created_at: string;
+  kind: string;
+  year: number | null;
+  citations: number | null;
 }
 
 export interface Item extends Omit<ItemRow, 'authors' | 'categories' | 'summary' | 'embedding'> {
