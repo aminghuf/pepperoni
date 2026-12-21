@@ -16,6 +16,7 @@ import { ensureInterests, getInterests, getRun, itemsForDate } from './db';
 import { addDays, localParts, parseJSON, pool } from './util';
 import { sendEmailDigest } from './deliver/email';
 import { sendTelegramChannel, sendTelegramDigest } from './deliver/telegram';
+import { publishArticle, type Article } from './deliver/telegraph';
 
 export type Stage = 'fetch' | 'embed' | 'rerank' | 'classics' | 'summarize' | 'weekly' | 'deliver' | 'done';
 export const STAGES: Stage[] = ['fetch', 'embed', 'rerank', 'classics', 'summarize', 'weekly', 'deliver', 'done'];
@@ -37,6 +38,7 @@ interface Stats {
   /** Edition for a past day, built from the arXiv API instead of the RSS feed. */
   backfill?: boolean;
   classics?: number;
+  telegraph?: Article;
 }
 
 interface Ctx {
@@ -578,7 +580,19 @@ async function stageDeliver(ctx: Ctx): Promise<Stage> {
   const channels: [string, boolean, () => Promise<void>][] = [
     ['email', s.emailEnabled, () => sendEmailDigest(env, s, date, items, weekly)],
     ['telegram', s.telegramEnabled, () => sendTelegramDigest(env, s, date, items, weekly)],
-    ['channel', s.telegramChannelEnabled, () => sendTelegramChannel(env, s, date, items, weekly)],
+    ['channel', s.telegramChannelEnabled, async () => {
+      let articleUrl: string | null = null;
+      if (s.telegramArticle) {
+        try {
+          ctx.stats.telegraph = await publishArticle(env, s, date, items, weekly, ctx.stats.telegraph, ctx.stats.fetched);
+          articleUrl = ctx.stats.telegraph.url;
+          log(ctx, `Telegraph article: ${articleUrl}`);
+        } catch (e) {
+          log(ctx, `Telegraph article failed, posting without it: ${(e as Error).message}`);
+        }
+      }
+      await sendTelegramChannel(env, s, date, items, weekly, articleUrl);
+    }],
   ];
   let waiting = false;
   for (const [name, enabled, send] of channels) {

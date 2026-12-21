@@ -105,6 +105,7 @@ export const Dashboard: FC<{ s: Settings; runs: RunRow[]; today: string; checks:
           <div class="btn-row">
             <button class="btn ghost small" data-test="email">Send test email</button>
             <button class="btn ghost small" data-test="telegram">Send test Telegram</button>
+            <button class="btn ghost small" data-test="article">Build article (no post)</button>
             <button class="btn ghost small" data-test="channel" data-confirm="This posts publicly to your channel. Continue?">Post today to channel</button>
           </div>
           <p class="muted small" id="test-out" />
@@ -272,6 +273,9 @@ export const SettingsPage: FC<{ s: Settings; flash?: string }> = ({ s, flash }) 
         <label class="check"><input type="checkbox" name="telegramChannelEnabled" checked={s.telegramChannelEnabled} /> Post every day's papers to the public channel (the bot must be a channel admin)</label>
         <div class="grid-3">
           <Field label="Channel ID" hint="@channelname, or -100… numeric ID"><input name="telegramChannelId" value={s.telegramChannelId} placeholder="@yourchannel" /></Field>
+        </div>
+        <label class="check"><input type="checkbox" name="telegramArticle" checked={s.telegramArticle} /> Publish each edition as a Telegram article (Telegra.ph, opens with Instant View) and lead the channel post with it</label>
+        <div class="grid-3">
         </div>
       </fieldset>
 

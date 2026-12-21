@@ -42,6 +42,8 @@ export interface Settings {
   /** Public channel post: every paper of the day, linked to the site. */
   telegramChannelEnabled: boolean;
   telegramChannelId: string;
+  /** Publish the edition as a Telegraph article (Instant View) and lead the channel post with it. */
+  telegramArticle: boolean;
   // Weekly
   weeklyEnabled: boolean;
   weeklyDay: number; // 0 = Sunday
@@ -98,6 +100,7 @@ export const DEFAULT_SETTINGS: Settings = {
   telegramChannelUrl: '',
   telegramChannelEnabled: false,
   telegramChannelId: '',
+  telegramArticle: true,
   weeklyEnabled: true,
   weeklyDay: 5,
   classicsEnabled: true,

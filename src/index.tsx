@@ -12,6 +12,7 @@ import { lookupArxiv } from './sources/arxiv';
 import { buildRss } from './rss';
 import { sendEmailDigest } from './deliver/email';
 import { sendTelegramChannel, sendTelegramDigest } from './deliver/telegram';
+import { publishArticle, type Article } from './deliver/telegraph';
 import type { WeeklyContent } from './prompts';
 import { isArxivId, isYmd, localParts, parseJSON, sleep } from './util';
 import { ASSETS } from './assets.generated';
@@ -334,12 +335,21 @@ app.post('/admin/api/test/:channel', async (c) => {
   const items = all.slice(0, 3);
   try {
     const ch = c.req.param('channel');
+    if (ch === 'article' || ch === 'channel') {
+      // Create or update the day's Telegraph article and remember it on the run, so later posts reuse it.
+      const run = await getRun(c.env, date);
+      const st = parseJSON<{ telegraph?: Article; fetched?: number }>(run?.stats, {});
+      const weeklyRow = await c.env.DB.prepare('SELECT content FROM weekly WHERE week_end = ?').bind(date).first<{ content: string }>();
+      const weekly = weeklyRow ? parseJSON<WeeklyContent | null>(weeklyRow.content, null) : null;
+      const art = s.telegramArticle || ch === 'article' ? await publishArticle(c.env, s, date, all, weekly, st.telegraph, st.fetched) : null;
+      if (art && run) await c.env.DB.prepare(`UPDATE runs SET stats = json_set(stats, '$.telegraph', json(?)) WHERE run_date = ?`).bind(JSON.stringify(art), date).run();
+      if (ch === 'article') return c.json({ ok: true, message: `Article for ${date}: ${art!.url}` });
+      await sendTelegramChannel(c.env, s, date, all, weekly, art?.url);
+      return c.json({ ok: true, message: `Posted ${all.length} papers from ${date} to ${s.telegramChannelId}${art ? ` with ${art.url}` : ''}.` });
+    }
     if (ch === 'email') await sendEmailDigest(c.env, { ...s, siteTitle: `[Test] ${s.siteTitle}` }, date, items, null);
-    else if (ch === 'channel') {
-      // A real post (public): the whole latest edition, as the daily run would publish it.
-      await sendTelegramChannel(c.env, s, date, all, null);
-      return c.json({ ok: true, message: `Posted ${all.length} papers from ${date} to ${s.telegramChannelId}.` });
-    } else await sendTelegramDigest(c.env, { ...s, siteTitle: `[Test] ${s.siteTitle}` }, date, items, null);
+    else if (ch === 'telegram') await sendTelegramDigest(c.env, { ...s, siteTitle: `[Test] ${s.siteTitle}` }, date, items, null);
+    else return c.json({ ok: false, message: `Unknown channel: ${ch}` }, 400);
     return c.json({ ok: true, message: `Sent (${items.length} papers from ${date}).` });
   } catch (e) {
     return c.json({ ok: false, message: (e as Error).message }, 500);

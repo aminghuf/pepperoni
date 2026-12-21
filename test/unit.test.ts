@@ -9,7 +9,7 @@ import { coerceSettings, DEFAULT_SETTINGS, DEFAULT_INTERESTS } from '../src/sett
 import { buildTelegram } from '../src/deliver/telegram';
 import { buildEmail } from '../src/deliver/email';
 import { buildRss } from '../src/rss';
-import { localParts, addDays, isArxivId } from '../src/util';
+import { localParts, addDays, isArxivId, delatex } from '../src/util';
 import { isPeak, costOf } from '../src/llm';
 import type { Item } from '../src/types';
 import { parseOpenAlex, rebuildAbstract } from '../src/sources/openalex';
@@ -46,10 +46,12 @@ Abstract: Uses <b>bold</b> &amp; more.]]></description><arxiv:announce_type>repl
 
   it('extracts full text and first figure from arXiv HTML', () => {
     const html = `<html><head><script>x()</script></head><body><nav>menu</nav><article class="ltx_document">
-      <h1>Title</h1><p>Intro &amp; motivation.</p><figure class="ltx_figure"><img src="x1.png" alt=""/></figure>
+      <h1>Title</h1><p>Intro &amp; motivation.</p><figure class="ltx_figure"><img src="data:image/png;base64,AAAA" alt=""/></figure>
+      <figure class="ltx_figure"><img src="2612.10001v1/logo.svg"/></figure>
+      <figure class="ltx_figure"><img src="2612.10001v1/images/x1.png" alt=""/></figure>
       <p>Method.</p><section class="ltx_bibliography"><p>Refs</p></section></article></body></html>`;
-    const r = extractArxivHtml(html, 'https://arxiv.org/html/2612.10001v1', 1000);
-    expect(r.figure).toBe('https://arxiv.org/html/2612.10001v1/x1.png');
+    const r = extractArxivHtml(html, 'https://arxiv.org/html/2612.10001', 1000);
+    expect(r.figure).toBe('https://arxiv.org/html/2612.10001v1/images/x1.png');
     expect(r.text).toContain('Intro & motivation.');
     expect(r.text).toContain('Method.');
     expect(r.text).not.toContain('Refs');
@@ -283,5 +285,45 @@ describe('Telegram channel post', () => {
     expect(all).toContain('Paper 1 &lt;b&gt;');
     expect(all).toContain('Worth revisiting');
     expect(all.indexOf('<b>10.</b>')).toBeLessThan(all.indexOf('Worth revisiting'));
+  });
+});
+
+describe('Telegraph article', () => {
+  const ALLOWED = new Set(['a', 'aside', 'b', 'blockquote', 'br', 'code', 'em', 'figcaption', 'figure', 'h3', 'h4', 'hr', 'i', 'iframe', 'img', 'li', 'ol', 'p', 'pre', 's', 'strong', 'u', 'ul', 'video']);
+  type N = string | { tag: string; attrs?: Record<string, string>; children?: N[] };
+  const tags = (ns: N[], out = new Set<string>()) => { for (const n of ns) if (typeof n !== 'string') { out.add(n.tag); tags(n.children ?? [], out); } return out; };
+  const mk = (i: number, kind = 'daily'): Item => ({
+    id: `2612.${String(30000 + i)}`, run_date: '2026-12-21', rank: i, status: 'ready', attempts: 0, deep: 0, title: `Paper ${i}`, abstract: 'a'.repeat(300),
+    authors: ['A', 'B'], categories: [], hf_upvotes: 0, code_url: i === 1 ? 'https://github.com/x/y' : null, thumb_url: i === 1 ? 'https://arxiv.org/x.png' : null,
+    score_sim: 0.5, score_llm: 8, score: 0.8, topic: 'Quant trading', reason: null, summary: { ...mockSummary('T'), fa: i === 2 ? mockSummary('T').fa : null },
+    model: 'm', prompt_version: 'v2', created_at: '', kind, year: kind === 'classic' ? 2020 : null, citations: kind === 'classic' ? 900 : null,
+  });
+  it('uses only Telegraph tags, links everything and stays under 64 KB', async () => {
+    const { buildArticle, articleTitle } = await import('../src/deliver/telegraph');
+    const items = [...Array.from({ length: 10 }, (_, i) => mk(i + 1)), mk(11, 'classic')];
+    const nodes = buildArticle(DEFAULT_SETTINGS, '2026-12-21', items, null, 851) as N[];
+    for (const t of tags(nodes)) expect(ALLOWED.has(t)).toBe(true);
+    const json = JSON.stringify(nodes);
+    expect(json.length).toBeLessThan(64 * 1024);
+    expect(json).toContain('https://feed.aminghuf.com/fig/2612.30001');
+    expect(json).toContain('https://github.com/x/y');
+    expect(json).toContain('Worth revisiting');
+    expect(json).toContain('from 851 new');
+    expect(articleTitle(DEFAULT_SETTINGS, '2026-12-21')).toBe('Daily Research Feed — Monday, 21 December 2026');
+  });
+  it('leads the channel post with the article', async () => {
+    const { buildTelegramChannel } = await import('../src/deliver/telegram');
+    const msgs = buildTelegramChannel(DEFAULT_SETTINGS, '2026-12-21', [mk(1), mk(2)], null, 'https://telegra.ph/Daily-12-21');
+    expect(msgs[0]).toContain('href="https://telegra.ph/Daily-12-21"');
+    expect(msgs[0].indexOf('telegra.ph')).toBeLessThan(msgs[0].indexOf('/paper/'));
+  });
+});
+
+describe('LaTeX accents in names', () => {
+  it('converts common accents', () => {
+    expect(delatex('Isma\\"el Rousseau')).toBe('Ismaël Rousseau');
+    expect(delatex("Jos{\\'e} Garc\\'{i}a")).toBe('José García');
+    expect(delatex('M\\"{u}ller, {\\v S}koda, Fran\\c{c}ois')).toBe('Müller, Škoda, François');
+    expect(delatex('Plain Name')).toBe('Plain Name');
   });
 });

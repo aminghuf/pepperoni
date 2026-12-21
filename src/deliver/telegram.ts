@@ -49,7 +49,7 @@ function clip(s: string, n: number): string {
  * The public channel post: a compact index of every paper picked that day, each
  * title linking to its explained page, plus the older papers and the weekly briefing.
  */
-export function buildTelegramChannel(s: Settings, date: string, items: Item[], weekly: WeeklyContent | null): string[] {
+export function buildTelegramChannel(s: Settings, date: string, items: Item[], weekly: WeeklyContent | null, articleUrl?: string | null): string[] {
   const url = s.siteUrl.replace(/\/$/, '');
   const daily = items.filter((i) => i.kind !== 'classic');
   const classics = items.filter((i) => i.kind === 'classic');
@@ -57,6 +57,18 @@ export function buildTelegramChannel(s: Settings, date: string, items: Item[], w
     const tldr = it.summary ? `\n${e(clip(it.summary.en.tldr, 170))}` : '';
     return `<b>${label}</b> <a href="${url}/paper/${encodeURIComponent(it.id)}">${e(it.title)}</a>${it.topic ? ` · <i>${e(it.topic)}</i>` : ''}${tldr}`;
   };
+  if (articleUrl) {
+    // Article-led post: the Instant View article carries the explanations; the post is a clean index.
+    const title = (it: Item, label: string) => `${label} <a href="${url}/paper/${encodeURIComponent(it.id)}">${e(it.title)}</a>`;
+    const blocks = [
+      `📚 <b>${e(s.siteTitle)}</b> · ${e(fmtDate(date))}\n<a href="${articleUrl}">📖 Read today's article</a> · ${daily.length} papers, explained simply`,
+      daily.map((it, i) => title(it, `${i + 1}.`)).join('\n'),
+      ...(classics.length ? [`📜 <b>Worth revisiting</b>\n${classics.map((it) => title(it, `${it.year ?? ''}`)).join('\n')}`] : []),
+      ...(weekly ? [`🗞 <b>Weekly briefing:</b> <a href="${url}/weekly/${date}">${e(weekly.en.title)}</a>`] : []),
+      `🌐 <a href="${url}/day/${date}">Full edition</a> · <a href="${url}/rss.xml">RSS</a> · فارسی: دکمهٔ «نسخهٔ فارسی» روی هر مقاله`,
+    ];
+    return pack(blocks);
+  }
   const blocks: string[] = [
     `📚 <b>${e(s.siteTitle)}</b> · ${e(fmtDate(date))}\n${daily.length} papers picked today · <a href="${url}/day/${date}">read the full edition</a>`,
     ...daily.map((it, i) => line(it, `${i + 1}.`)),
@@ -67,6 +79,10 @@ export function buildTelegramChannel(s: Settings, date: string, items: Item[], w
   }
   if (weekly) blocks.push(`🗞 <b>Weekly briefing:</b> <a href="${url}/weekly/${date}">${e(weekly.en.title)}</a>`);
   blocks.push(`🌐 <a href="${url}">${url.replace(/^https?:\/\//, '')}</a> · <a href="${url}/rss.xml">RSS</a> · فارسی: دکمهٔ «نسخهٔ فارسی» روی هر مقاله`);
+  return pack(blocks);
+}
+
+function pack(blocks: string[]): string[] {
   const messages: string[] = [];
   let cur = '';
   for (const b of blocks) {
@@ -77,18 +93,23 @@ export function buildTelegramChannel(s: Settings, date: string, items: Item[], w
   return messages;
 }
 
-export async function sendTelegramChannel(env: Env, s: Settings, date: string, items: Item[], weekly: WeeklyContent | null): Promise<void> {
+export async function sendTelegramChannel(env: Env, s: Settings, date: string, items: Item[], weekly: WeeklyContent | null, articleUrl?: string | null): Promise<void> {
   if (!s.telegramChannelId) throw new Error('Telegram channel ID is not set in settings');
-  for (const m of buildTelegramChannel(s, date, items, weekly)) await sendTelegramMessage(env, s.telegramChannelId, m);
+  const msgs = buildTelegramChannel(s, date, items, weekly, articleUrl);
+  // The first message previews the article, which gives readers Telegram's "Instant View" button.
+  for (const [k, m] of msgs.entries()) await sendTelegramMessage(env, s.telegramChannelId, m, k === 0 && articleUrl ? articleUrl : undefined);
 }
 
-export async function sendTelegramMessage(env: Env, chatId: string, text: string): Promise<void> {
+export async function sendTelegramMessage(env: Env, chatId: string, text: string, previewUrl?: string): Promise<void> {
   if (!env.TELEGRAM_BOT_TOKEN) throw new Error('TELEGRAM_BOT_TOKEN secret is not set');
   if (!chatId) throw new Error('Telegram chat ID is not set in settings');
   const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }),
+    body: JSON.stringify({
+      chat_id: chatId, text, parse_mode: 'HTML',
+      link_preview_options: previewUrl ? { url: previewUrl, prefer_large_media: true } : { is_disabled: true },
+    }),
   });
   if (!res.ok) throw new Error(`Telegram ${res.status}: ${(await res.text()).slice(0, 200)}`);
 }
