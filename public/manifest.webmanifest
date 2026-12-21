@@ -1,0 +1,9 @@
+{
+  "name": "Daily Research Feed",
+  "short_name": "Feed",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#faf7f2",
+  "theme_color": "#1b1917",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
