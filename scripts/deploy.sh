@@ -41,7 +41,7 @@ $W deploy
 # 4. Secrets (only the non-empty ones; others can be set in the dashboard:
 #    Workers & Pages → aminghuf-feed → Settings → Variables and Secrets)
 node -e '
-const keys=["DEEPSEEK_API_KEY","ADMIN_PASSWORD","SESSION_SECRET","TELEGRAM_BOT_TOKEN"];
+const keys=["DEEPSEEK_API_KEY","ADMIN_PASSWORD","SESSION_SECRET","TELEGRAM_BOT_TOKEN","OPENALEX_API_KEY"];
 const out={}; for (const k of keys) if (process.env[k]) out[k]=process.env[k];
 require("fs").writeFileSync(".secrets.tmp.json", JSON.stringify(out));'
 trap 'rm -f .secrets.tmp.json' EXIT
