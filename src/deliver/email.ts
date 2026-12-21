@@ -14,10 +14,10 @@ export function buildEmail(s: Settings, date: string, items: Item[], weekly: Wee
       <div style="font:600 12px/1 Arial;letter-spacing:.08em;text-transform:uppercase;color:#c2410c;">Weekly briefing</div>
       <h2 style="margin:8px 0 10px;font:600 20px/1.3 Georgia,serif;color:#1c1917;">${e(weekly.en.title)}</h2>
       ${weekly.en.body.split(/\n\s*\n/).map((x) => `<p style="${p}color:#292524;">${e(x)}</p>`).join('')}
-      <div style="${fa}margin-top:14px;">
+      ${weekly.fa ? `<div style="${fa}margin-top:14px;">
         <h3 style="margin:0 0 8px;font-size:17px;color:#1c1917;">${e(weekly.fa.title)}</h3>
         ${weekly.fa.body.split(/\n\s*\n/).map((x) => `<p style="${p}color:#292524;">${e(x)}</p>`).join('')}
-      </div>
+      </div>` : ''}
     </td></tr><tr><td style="height:16px"></td></tr>` : '';
 
   const card = (it: Item) => {
@@ -32,11 +32,11 @@ export function buildEmail(s: Settings, date: string, items: Item[], weekly: Wee
         <p style="${p}font:15px/1.6 Arial;color:#1c1917;"><b>TL;DR</b> ${e(sm.en.tldr)}</p>
         <p style="${p}font:14px/1.6 Arial;color:#0f766e;"><b>Why it matters:</b> ${e(sm.en.why)}</p>
         <p style="${p}font:14px/1.6 Arial;color:#44403c;">${e(sm.en.simple)}</p>
-        <div style="${fa}border-top:1px dashed #e7e5e4;padding-top:10px;margin-top:6px;">
+        ${sm.fa ? `<div style="${fa}border-top:1px dashed #e7e5e4;padding-top:10px;margin-top:6px;">
           <p style="${p}font-size:15px;color:#1c1917;"><b>خلاصه:</b> ${e(sm.fa.tldr)}</p>
           <p style="${p}font-size:14px;color:#0f766e;"><b>چرا مهم است:</b> ${e(sm.fa.why)}</p>
           <p style="${p}font-size:14px;color:#44403c;">${e(sm.fa.simple)}</p>
-        </div>` : `<p style="${p}font:14px/1.6 Arial;color:#44403c;">${e(it.abstract.slice(0, 600))}…</p>`}
+        </div>` : ''}` : `<p style="${p}font:14px/1.6 Arial;color:#44403c;">${e(it.abstract.slice(0, 600))}…</p>`}
       <div style="font:13px Arial;margin-top:8px;">
         <a href="${link}" style="color:#c2410c;">Read on the feed</a> &nbsp;·&nbsp;
         <a href="https://arxiv.org/abs/${e(it.id)}" style="color:#c2410c;">arXiv</a> &nbsp;·&nbsp;

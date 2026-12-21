@@ -490,7 +490,7 @@ async function stageSummarize(ctx: Ctx): Promise<Stage> {
       await env.DB.prepare(`UPDATE items SET status = 'failed' WHERE run_date = ? AND status = 'pending'`).bind(date).run();
       continue;
     }
-    const system = summarySystem(await getProfileText(ctx));
+    const system = summarySystem(await getProfileText(ctx), s.persianMode === 'always');
     const usages = await pool(rows, 3, (row) => summarizeOne(ctx, row, system));
     for (const u of usages) if (u) addUsage(ctx, u);
     await save(ctx);
@@ -508,9 +508,9 @@ async function summarizeOne(ctx: Ctx, row: PendingRow, system: string): Promise<
       system,
       user: summaryUser({ id: row.id, title: row.title, authors, abstract: row.abstract, reason: row.reason, fullText: row.deep ? full?.text : null }),
       maxTokens: 3500,
-      mock: () => mockSummary(row.title),
+      mock: () => (s.persianMode === 'always' ? mockSummary(row.title) : { ...mockSummary(row.title), fa: undefined }),
     });
-    const summary = normalizeSummary(data);
+    const summary = normalizeSummary(data, s.persianMode === 'always');
     await env.DB.prepare(`UPDATE items SET status = 'ready', summary = ?, thumb_url = ?, model = ? WHERE id = ?`)
       .bind(JSON.stringify(summary), row.thumb_url ?? full?.figure ?? null, s.model, row.id).run();
     return usage;
@@ -540,13 +540,13 @@ async function stageWeekly(ctx: Ctx): Promise<Stage> {
   }
   try {
     const { data, usage } = await chatJSON<WeeklyContent>(env, s, {
-      system: weeklySystem(await getProfileText(ctx)),
+      system: weeklySystem(await getProfileText(ctx), s.persianMode === 'always'),
       user: weeklyUser(rows),
       maxTokens: 3000,
-      mock: () => mockWeekly(rows.map((x) => x.id)),
+      mock: () => (s.persianMode === 'always' ? mockWeekly(rows.map((x) => x.id)) : { en: mockWeekly(rows.map((x) => x.id)).en }),
     });
     addUsage(ctx, usage);
-    if (!data?.en?.body || !data?.fa?.body) throw new Error('Weekly briefing is incomplete');
+    if (!data?.en?.body || (s.persianMode === 'always' && !data?.fa?.body)) throw new Error('Weekly briefing is incomplete');
     await env.DB.prepare('INSERT OR REPLACE INTO weekly (week_end, content) VALUES (?, ?)').bind(date, JSON.stringify(data)).run();
     ctx.stats.weekly = true;
     log(ctx, 'Weekly briefing written.');

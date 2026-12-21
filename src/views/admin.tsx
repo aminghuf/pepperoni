@@ -15,7 +15,7 @@ export const AdminLayout: FC<{ s: Settings; path: string; title: string; childre
       <title>{title} · Admin · {s.siteTitle}</title>
       <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&family=Fraunces:opsz,wght@9..144,600&display=swap" />
-      <link rel="stylesheet" href="/styles.css?v=5" />
+      <link rel="stylesheet" href="/styles.css?v=6" />
       <script>{raw(`(function(){try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}})();`)}</script>
     </head>
     <body class="admin">
@@ -39,7 +39,7 @@ export const AdminLayout: FC<{ s: Settings; path: string; title: string; childre
         <h1 class="page-title">{title}</h1>
         {children}
       </main>
-      <script src="/app.js?v=5" defer></script>
+      <script src="/app.js?v=6" defer></script>
       <script src="/admin.js?v=6" defer></script>
     </body>
   </html>
@@ -50,7 +50,7 @@ export const LoginPage: FC<{ s: Settings; error?: string; configured: boolean }>
     <head>
       <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="robots" content="noindex" />
       <title>Log in · {s.siteTitle}</title>
-      <link rel="stylesheet" href="/styles.css?v=5" />
+      <link rel="stylesheet" href="/styles.css?v=6" />
     </head>
     <body class="admin login-body">
       <form class="login card-box" method="post" action="/admin/login">
@@ -204,9 +204,15 @@ export const SettingsPage: FC<{ s: Settings; flash?: string }> = ({ s, flash }) 
         <Field label="Site URL"><input name="siteUrl" value={s.siteUrl} /></Field>
         <Field label="Tagline (English)"><textarea name="taglineEn" rows={2}>{s.taglineEn}</textarea></Field>
         <Field label="Tagline (Persian)"><textarea name="taglineFa" rows={2} dir="rtl">{s.taglineFa}</textarea></Field>
-        <Field label="Default language">
-          <select name="defaultLang">{(['both', 'en', 'fa'] as const).map((l) => <option value={l} selected={s.defaultLang === l}>{l}</option>)}</select>
-        </Field>
+        <div class="grid-3">
+          <Field label="Default display language" hint="Readers can still switch">
+            <select name="defaultLang">{([['en', 'English'], ['fa', 'Persian (English where not translated yet)'], ['both', 'Both']] as const).map(([v, l]) => <option value={v} selected={s.defaultLang === v}>{l}</option>)}</select>
+          </Field>
+          <Field label="Persian summaries" hint="On demand: a فارسی button on each paper generates it once">
+            <select name="persianMode">{([['onDemand', 'On demand (button)'], ['always', 'Always, for every paper']] as const).map(([v, l]) => <option value={v} selected={s.persianMode === v}>{l}</option>)}</select>
+          </Field>
+          <Field label="Persian translations per day (cap)"><input type="number" name="persianDailyCap" min="0" value={String(s.persianDailyCap)} /></Field>
+        </div>
       </fieldset>
 
       <fieldset class="card-box"><legend>Sources</legend>

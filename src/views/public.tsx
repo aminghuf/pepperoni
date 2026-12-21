@@ -31,10 +31,10 @@ const DeepDive: FC<{ sm: Summary }> = ({ sm }) => {
   ];
   return (
     <div class="deep-grid">
-      {rows.filter(([k]) => sm.en[k] || sm.fa[k]).map(([k, en, fa]) => (
+      {rows.filter(([k]) => sm.en[k] || sm.fa?.[k]).map(([k, en, fa]) => (
         <div class="deep-row">
           <Bi tag="h3" en={en} fa={fa} class="deep-h" />
-          <Bi en={sm.en[k]} fa={sm.fa[k]} />
+          <Bi en={sm.en[k]} fa={sm.fa?.[k]} />
         </div>
       ))}
       {sm.glossary.length ? (
@@ -44,7 +44,7 @@ const DeepDive: FC<{ sm: Summary }> = ({ sm }) => {
             {sm.glossary.map((g) => (
               <>
                 <dt>{g.term}</dt>
-                <dd><span class="l-en" lang="en">{g.en}</span><span class="l-fa" lang="fa" dir="rtl">{g.fa}</span></dd>
+                <dd>{g.fa ? <><span class="l-en" lang="en">{g.en}</span><span class="l-fa" lang="fa" dir="rtl">{g.fa}</span></> : <span class="l-en l-only" lang="en">{g.en}</span>}</dd>
               </>
             ))}
           </dl>
@@ -76,14 +76,14 @@ export const PaperCard: FC<{ it: Item; admin?: boolean; fb?: number; open?: bool
 
         {sm ? (
           <>
-            <div class="tldr"><Bi en={sm.en.tldr} fa={sm.fa.tldr} /></div>
+            <div class="tldr"><Bi en={sm.en.tldr} fa={sm.fa?.tldr} /></div>
             <div class="why">
               <span class="why-label"><span class="l-en">Why it matters to you</span><span class="l-fa" dir="rtl">چرا برای شما مهم است</span></span>
-              <Bi en={sm.en.why} fa={sm.fa.why} />
+              <Bi en={sm.en.why} fa={sm.fa?.why} />
             </div>
             <details class="explain" open={open}>
               <summary><span class="l-en">Simple explanation</span><span class="l-fa" dir="rtl">توضیح ساده</span></summary>
-              <div class="explain-body"><Bi en={sm.en.simple} fa={sm.fa.simple} /></div>
+              <div class="explain-body"><Bi en={sm.en.simple} fa={sm.fa?.simple} /></div>
             </details>
             <details class="deep" open={open}>
               <summary><span class="l-en">Deep dive</span><span class="l-fa" dir="rtl">جزئیات بیشتر</span></summary>
@@ -103,6 +103,7 @@ export const PaperCard: FC<{ it: Item; admin?: boolean; fb?: number; open?: bool
           <a href={`https://arxiv.org/pdf/${it.id}`} class="act" target="_blank" rel="noopener">PDF</a>
           {it.code_url ? <a href={it.code_url} class="act" target="_blank" rel="noopener">Code</a> : null}
           <button type="button" class="act" data-share={`/paper/${it.id}`}>Share</button>
+          {sm && !sm.fa ? <button type="button" class="act fa-btn" data-fa-gen={`/api/fa/paper/${it.id}`} lang="fa" title="Generate the Persian version">نسخهٔ فارسی</button> : null}
           {admin ? (
             <span class="fb" data-fb={it.id}>
               <button type="button" data-signal="1" class={fb === 1 ? 'on' : ''} title="More like this">👍</button>
@@ -121,17 +122,18 @@ export const PaperCard: FC<{ it: Item; admin?: boolean; fb?: number; open?: bool
 };
 
 export const WeeklyBanner: FC<{ w: WeeklyContent; date: string; compact?: boolean }> = ({ w, date, compact }) => (
-  <section class="weekly-banner">
+  <section class="weekly-banner" data-weekly={date}>
     <div class="eyebrow"><span class="l-en">Weekly briefing · {fmtDate(date)}</span><span class="l-fa" dir="rtl">گزارش هفتگی</span></div>
-    <Bi tag="h2" en={w.en.title} fa={w.fa.title} class="weekly-title" />
-    <div class="l-en weekly-body" lang="en"><Paragraphs text={compact ? w.en.body.split(/\n\s*\n/)[0] : w.en.body} /></div>
-    <div class="l-fa weekly-body" lang="fa" dir="rtl"><Paragraphs text={compact ? w.fa.body.split(/\n\s*\n/)[0] : w.fa.body} /></div>
+    <Bi tag="h2" en={w.en.title} fa={w.fa?.title} class="weekly-title" />
+    <div class={`l-en weekly-body${w.fa ? '' : ' l-only'}`} lang="en"><Paragraphs text={compact ? w.en.body.split(/\n\s*\n/)[0] : w.en.body} /></div>
+    {w.fa ? <div class="l-fa weekly-body" lang="fa" dir="rtl"><Paragraphs text={compact ? w.fa.body.split(/\n\s*\n/)[0] : w.fa.body} /></div>
+      : <button type="button" class="act fa-btn" data-fa-gen={`/api/fa/weekly/${date}${compact ? '?compact=1' : ''}`} lang="fa">نسخهٔ فارسی</button>}
     {!compact ? (
       <div class="themes">
         {w.en.themes.map((t, i) => (
           <div class="theme">
-            <Bi tag="h3" en={t.name} fa={w.fa.themes[i]?.name ?? t.name} />
-            <Bi en={t.summary} fa={w.fa.themes[i]?.summary ?? ''} />
+            <Bi tag="h3" en={t.name} fa={w.fa?.themes[i]?.name} />
+            <Bi en={t.summary} fa={w.fa?.themes[i]?.summary} />
             <div class="theme-links">{t.paper_ids.map((id) => <a href={`/paper/${id}`}>{id}</a>)}</div>
           </div>
         ))}
@@ -309,7 +311,7 @@ export const SearchPage: FC<{ s: Settings; q: string; items: Item[]; admin: bool
           <li>
             <a href={`/paper/${it.id}`} class="r-title">{it.title}</a>
             <div class="muted small">{it.run_date}{it.topic ? ` · ${it.topic}` : ''}</div>
-            {it.summary ? <Bi en={it.summary.en.tldr} fa={it.summary.fa.tldr} class="small" /> : null}
+            {it.summary ? <Bi en={it.summary.en.tldr} fa={it.summary.fa?.tldr} class="small" /> : null}
           </li>
         ))}
       </ul>

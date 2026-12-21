@@ -11,7 +11,7 @@ export function buildTelegram(s: Settings, date: string, items: Item[], weekly: 
   const blocks: string[] = [];
   blocks.push(`📚 <b>${e(s.siteTitle)}</b>\n${e(fmtDate(date))} · ${items.length} papers\n<a href="${url}/day/${date}">Open today's feed</a>`);
   if (weekly) {
-    blocks.push(`🗞 <b>Weekly: ${e(weekly.en.title)}</b>\n${e(weekly.en.body.slice(0, 900))}\n\n‏<b>${e(weekly.fa.title)}</b>\n‏${e(weekly.fa.body.slice(0, 900))}`);
+    blocks.push(`🗞 <b>Weekly: ${e(weekly.en.title)}</b>\n${e(weekly.en.body.slice(0, 900))}${weekly.fa ? `\n\n‏<b>${e(weekly.fa.title)}</b>\n‏${e(weekly.fa.body.slice(0, 900))}` : ''}`);
   }
   const ordered = [...items.filter((i) => i.kind !== 'classic'), ...items.filter((i) => i.kind === 'classic')];
   let classicHeader = false;
@@ -21,8 +21,8 @@ export function buildTelegram(s: Settings, date: string, items: Item[], weekly: 
     const lines = [`<b>${it.kind === 'classic' ? `${it.year} · ${(it.citations ?? 0).toLocaleString('en')} citations` : `${it.rank}.`} ${e(it.title)}</b>`];
     if (it.topic) lines.push(`<i>${e(it.topic)}</i>`);
     if (sm) {
-      lines.push(`🇬🇧 ${e(sm.en.tldr)}`);
-      lines.push(`‏🇮🇷 ${e(sm.fa.tldr)}`);
+      lines.push(sm.fa ? `🇬🇧 ${e(sm.en.tldr)}` : e(sm.en.tldr));
+      if (sm.fa) lines.push(`‏🇮🇷 ${e(sm.fa.tldr)}`);
       lines.push(`💡 ${e(sm.en.why)}`);
     } else {
       lines.push(e(it.abstract.slice(0, 300)) + '…');

@@ -48,6 +48,9 @@ export interface Settings {
   classicsFromYear: number;
   // Display
   defaultLang: 'en' | 'fa' | 'both';
+  /** 'onDemand': English only, Persian generated when someone presses the button. */
+  persianMode: 'always' | 'onDemand';
+  persianDailyCap: number;
   // Internal
   cacheVersion: number;
 }
@@ -96,7 +99,9 @@ export const DEFAULT_SETTINGS: Settings = {
   classicsCount: 3,
   classicsMinCitations: 50,
   classicsFromYear: 2015,
-  defaultLang: 'both',
+  defaultLang: 'en',
+  persianMode: 'onDemand',
+  persianDailyCap: 40,
   cacheVersion: 1,
 };
 
@@ -160,6 +165,8 @@ export function coerceSettings(form: Record<string, string | string[] | undefine
   if (p.classicsFromYear !== undefined) p.classicsFromYear = clamp(Math.round(p.classicsFromYear), 1990, 2100);
   if (p.temperature !== undefined) p.temperature = clamp(p.temperature, 0, 1.5);
   if (p.defaultLang !== undefined && !['en', 'fa', 'both'].includes(p.defaultLang)) delete p.defaultLang;
+  if (p.persianMode !== undefined && !['always', 'onDemand'].includes(p.persianMode)) delete p.persianMode;
+  if (p.persianDailyCap !== undefined) p.persianDailyCap = clamp(Math.round(p.persianDailyCap), 0, 1000);
   return p;
 }
 

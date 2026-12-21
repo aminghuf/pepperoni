@@ -7,11 +7,11 @@ export function buildRss(s: Settings, items: Item[], lang: 'en' | 'fa'): string 
   const self = `${base}/${lang === 'fa' ? 'rss-fa.xml' : 'rss.xml'}`;
   const entries = items.map((it) => {
     const sm = it.summary;
-    const L = sm ? sm[lang] : null;
+    const L = sm ? (lang === 'fa' ? sm.fa ?? sm.en : sm.en) : null;
     const desc = L
       ? `<p><b>${lang === 'fa' ? 'خلاصه' : 'TL;DR'}:</b> ${e(L.tldr)}</p><p><b>${lang === 'fa' ? 'چرا مهم است' : 'Why it matters'}:</b> ${e(L.why)}</p><p>${e(L.simple)}</p>`
       : `<p>${e(it.abstract)}</p>`;
-    const dir = lang === 'fa' ? ' dir="rtl"' : '';
+    const dir = lang === 'fa' && sm?.fa ? ' dir="rtl"' : '';
     return `<item>
   <title>${e(it.title)}</title>
   <link>${base}/paper/${encodeURIComponent(it.id)}</link>

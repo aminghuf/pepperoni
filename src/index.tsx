@@ -15,7 +15,8 @@ import { sendTelegramDigest } from './deliver/telegram';
 import type { WeeklyContent } from './prompts';
 import { isArxivId, isYmd, localParts, parseJSON, sleep } from './util';
 import { ASSETS } from './assets.generated';
-import { ArchivePage, FeedPage, NotFound, PaperPage, SearchPage, WeeklyPage } from './views/public';
+import { ArchivePage, FeedPage, NotFound, PaperCard, PaperPage, SearchPage, WeeklyBanner, WeeklyPage } from './views/public';
+import { persianForItem, persianForWeekly, PersianError } from './persian';
 import { Dashboard, InterestsPage, LoginPage, PreviewPage, SettingsPage } from './views/admin';
 
 type C = Context<{ Bindings: Env }>;
@@ -24,6 +25,11 @@ const app = new Hono<{ Bindings: Env }>();
 async function page(c: C, el: unknown, status = 200) {
   const body = await (el as { toString(): string | Promise<string> }).toString();
   return c.html(`<!DOCTYPE html>${body}`, status as 200);
+}
+
+/** An HTML fragment (no doctype), for swapping one card in place. */
+async function fragment(c: C, el: unknown) {
+  return c.html(await (el as { toString(): string | Promise<string> }).toString());
 }
 
 // ------------------------------------------------------------ static files
@@ -196,6 +202,50 @@ app.get('/fig/:id{.+}', async (c) => {
   const out = new Response(res.body, { headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=2592000, immutable' } });
   c.executionCtx.waitUntil(cache.put(c.req.url, out.clone()));
   return out;
+});
+
+// ------------------------------------------------------------ on-demand Persian
+// Public (the button is on every card), but same-origin only, capped per day, and
+// each paper is translated once; the response is the re-rendered card.
+
+function sameOrigin(c: C): boolean {
+  const origin = c.req.header('Origin');
+  return Boolean(origin) && new URL(origin!).host === new URL(c.req.url).host;
+}
+
+function persianFail(c: C, e: unknown) {
+  if (e instanceof PersianError) return c.json({ error: e.message }, e.status);
+  console.error(e);
+  return c.json({ error: 'Something went wrong' }, 500);
+}
+
+app.post('/api/fa/paper/:id{.+}', async (c) => {
+  const id = c.req.param('id');
+  if (!isArxivId(id) || !sameOrigin(c)) return c.json({ error: 'Bad request' }, 400);
+  try {
+    const s = await getSettings(c.env, true);
+    await persianForItem(c.env, s, id);
+    const it = await getItem(c.env, id);
+    const admin = await isAdmin(c);
+    const fb = admin ? (await feedbackMap(c.env, [id])).get(id) : undefined;
+    const dayItems = it?.kind === 'classic' ? (await itemsForDate(c.env, it.run_date)).filter((x) => x.kind === 'classic') : [];
+    const num = it?.kind === 'classic' ? dayItems.findIndex((x) => x.id === id) + 1 : undefined;
+    return fragment(c, <PaperCard it={it!} admin={admin} fb={fb} num={num} />);
+  } catch (e) {
+    return persianFail(c, e);
+  }
+});
+
+app.post('/api/fa/weekly/:date', async (c) => {
+  const date = c.req.param('date');
+  if (!isYmd(date) || !sameOrigin(c)) return c.json({ error: 'Bad request' }, 400);
+  try {
+    const s = await getSettings(c.env, true);
+    const w = await persianForWeekly(c.env, s, date);
+    return fragment(c, <WeeklyBanner w={w} date={date} compact={c.req.query('compact') === '1'} />);
+  } catch (e) {
+    return persianFail(c, e);
+  }
 });
 
 // ------------------------------------------------------------ admin

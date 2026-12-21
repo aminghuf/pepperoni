@@ -85,6 +85,30 @@
     g.querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.signal) === signal));
   }));
 
+  // On-demand Persian: generate once, then swap the card (or briefing) in place.
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-fa-gen]');
+    if (!btn) return;
+    const box = btn.closest('.card, .weekly-banner');
+    btn.disabled = true;
+    const label = btn.textContent;
+    btn.textContent = 'در حال ترجمه…';
+    try {
+      const res = await fetch(btn.dataset.faGen, { method: 'POST' });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'failed');
+      const tpl = document.createElement('template');
+      tpl.innerHTML = (await res.text()).trim();
+      const fresh = tpl.content.firstElementChild;
+      if (d.dataset.lang === 'en') fresh.classList.add('show-fa');
+      box.replaceWith(fresh);
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = label;
+      btn.title = String(err.message || err);
+      alert('Persian version unavailable: ' + (err.message || err));
+    }
+  });
+
   // Hide figures that fail to load instead of showing a broken image.
   $$('.card-fig img').forEach((img) => {
     const drop = () => img.closest('.card-fig')?.remove();

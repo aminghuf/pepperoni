@@ -247,3 +247,9 @@ legend { font: 600 15px var(--sans); padding: 0 6px; }
 .backfill input { width: auto; margin-left: 6px; padding: 4px 8px; }
 .classics { margin-top: 34px; }
 .badge.classic { border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
+html[data-lang="fa"] .l-en.l-only { display: revert !important; }
+.card.show-fa .l-fa, .weekly-banner.show-fa .l-fa { display: revert !important; }
+.fa-btn { font-family: var(--fa); }
+.fa-btn[disabled] { opacity: .6; cursor: progress; }
+.weekly-banner .fa-btn { margin-top: 6px; }
+.show-fa span.l-en + span.l-fa { margin-left: .55em; padding-left: .55em; border-left: 1px solid color-mix(in srgb, currentColor 35%, transparent); }

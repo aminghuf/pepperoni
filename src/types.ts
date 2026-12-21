@@ -41,7 +41,8 @@ export interface LangSummary {
 
 export interface Summary {
   en: LangSummary;
-  fa: LangSummary;
+  /** Persian version; absent until generated (on demand, or always if configured). */
+  fa?: LangSummary | null;
   tags: string[];
   glossary: { term: string; en: string; fa: string }[];
   difficulty: number;

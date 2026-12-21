@@ -1,6 +1,6 @@
 import type { Summary, LangSummary } from './types';
 
-export const PROMPT_VERSION = 'v1';
+export const PROMPT_VERSION = 'v2';
 
 export function profileText(topics: { label: string; description: string; weight: number }[], seeds: string[], excludes: string[]): string {
   const lines = topics
@@ -50,15 +50,21 @@ const SUMMARY_SCHEMA = `{
     "results": "Key results with the most important numbers, 1-3 sentences.",
     "limitations": "Main limitations or open questions, 1-2 sentences. Be honest.",
     "takeaway": "One practical takeaway: how the reader could use this idea."
-  },
-  "fa": { "tldr": "...", "why": "...", "simple": "...", "problem": "...", "method": "...", "results": "...", "limitations": "...", "takeaway": "..." },
+  },__FA__
   "tags": ["2-4 short topic tags in English"],
-  "glossary": [{"term": "a technical term from the paper", "en": "short definition", "fa": "تعریف کوتاه"}],
+  "glossary": [{"term": "a technical term from the paper", "en": "short definition"__GFA__}],
   "difficulty": 2,
   "read_minutes": 12
 }`;
 
-export function summarySystem(profile: string): string {
+const FA_LINE = `
+  "fa": { "tldr": "...", "why": "...", "simple": "...", "problem": "...", "method": "...", "results": "...", "limitations": "...", "takeaway": "..." },`;
+
+function schema(withFa: boolean): string {
+  return SUMMARY_SCHEMA.replace('__FA__', withFa ? FA_LINE : '').replace('__GFA__', withFa ? ', "fa": "تعریف کوتاه"' : '');
+}
+
+export function summarySystem(profile: string, withFa = true): string {
   return `You explain new research papers to one reader, clearly and accurately.
 
 READER'S INTERESTS:
@@ -66,13 +72,13 @@ ${profile}
 
 Rules:
 - Base everything on the paper text you are given. Never invent numbers, datasets or claims. If a detail is missing, say less rather than guess.
-- "en" is in clear English. "fa" carries the same content in fluent, natural Persian (فارسی روان), not a word-for-word translation. In Persian, keep established technical terms in English in parentheses the first time, e.g. «تنظیم دقیق (fine-tuning)».
+- "en" is in clear English.${withFa ? ` "fa" carries the same content in fluent, natural Persian (فارسی روان), not a word-for-word translation. In Persian, keep established technical terms in English in parentheses the first time, e.g. «تنظیم دقیق (fine-tuning)».` : ''}
 - "glossary": up to 4 terms a non-specialist would not know.
 - "difficulty": 1 = accessible, 2 = needs ML background, 3 = specialist.
 - "read_minutes": estimated time to read the full paper.
 
 Reply in JSON only, with exactly this structure:
-${SUMMARY_SCHEMA}`;
+${schema(withFa)}`;
 }
 
 export function summaryUser(p: { id: string; title: string; authors: string[]; abstract: string; fullText?: string | null; reason?: string | null }): string {
@@ -87,7 +93,7 @@ function blankLang(): LangSummary {
 }
 
 /** Validate and normalise a model answer into a Summary. Throws if unusable. */
-export function normalizeSummary(raw: unknown): Summary {
+export function normalizeSummary(raw: unknown, requireFa = true): Summary {
   const r = (raw ?? {}) as Record<string, unknown>;
   const lang = (x: unknown): LangSummary => {
     const o = (x ?? {}) as Record<string, unknown>;
@@ -96,9 +102,9 @@ export function normalizeSummary(raw: unknown): Summary {
     return out;
   };
   const en = lang(r.en);
-  const fa = lang(r.fa);
+  const fa = r.fa ? lang(r.fa) : null;
   if (!en.tldr || !en.simple) throw new Error('Summary is missing the English TL;DR or explanation');
-  if (!fa.tldr) throw new Error('Summary is missing the Persian TL;DR');
+  if (requireFa && !fa?.tldr) throw new Error('Summary is missing the Persian TL;DR');
   const tags = Array.isArray(r.tags) ? (r.tags as unknown[]).filter((t): t is string => typeof t === 'string').slice(0, 4) : [];
   const glossary = Array.isArray(r.glossary)
     ? (r.glossary as Record<string, unknown>[])
@@ -108,7 +114,35 @@ export function normalizeSummary(raw: unknown): Summary {
     : [];
   const difficulty = Math.min(3, Math.max(1, Math.round(Number(r.difficulty) || 2)));
   const read_minutes = Math.min(120, Math.max(1, Math.round(Number(r.read_minutes) || 10)));
-  return { en, fa, tags, glossary, difficulty, read_minutes };
+  return { en, fa: fa?.tldr ? fa : null, tags, glossary, difficulty, read_minutes };
+}
+
+// ---------- On-demand Persian
+
+const TRANSLATE_RULES = `Translate the English JSON you are given into fluent, natural Persian (فارسی روان), not word-for-word.
+Keep the meaning and every number exactly. Keep established technical terms in English in parentheses the first time, e.g. «تنظیم دقیق (fine-tuning)». Keep paper names, model names and dataset names in English.
+Reply in JSON only, with the same keys and structure as the input, values in Persian.`;
+
+export function translateSummarySystem(): string {
+  return `You translate research-paper explanations for a Persian-speaking reader.\n${TRANSLATE_RULES}`;
+}
+
+export function translateSummaryUser(sm: Summary): string {
+  return JSON.stringify({ fa: sm.en, glossary: sm.glossary.map((g) => ({ term: g.term, fa: g.en })) });
+}
+
+/** Merge a translation answer into the summary. Throws if unusable. */
+export function applySummaryTranslation(sm: Summary, raw: unknown): Summary {
+  const r = (raw ?? {}) as { fa?: Record<string, unknown>; glossary?: { term?: string; fa?: string }[] };
+  const fa = blankLang();
+  for (const k of Object.keys(fa) as (keyof LangSummary)[]) fa[k] = typeof r.fa?.[k] === 'string' ? (r.fa[k] as string).trim() : '';
+  if (!fa.tldr || !fa.simple) throw new Error('Persian translation is incomplete');
+  const gl = new Map((r.glossary ?? []).filter((g) => g?.term).map((g) => [String(g.term), String(g.fa ?? '')]));
+  return { ...sm, fa, glossary: sm.glossary.map((g) => ({ ...g, fa: gl.get(g.term) || g.fa || '' })) };
+}
+
+export function mockTranslation(sm: Summary): unknown {
+  return { fa: mockSummary('x').fa, glossary: sm.glossary.map((g) => ({ term: g.term, fa: 'تعریف آزمایشی' })) };
 }
 
 export function mockSummary(title: string): Summary {
@@ -143,12 +177,25 @@ export function mockSummary(title: string): Summary {
 
 // ---------- Weekly trends ----------
 
+export interface WeeklyLang { title: string; body: string; themes: { name: string; summary: string; paper_ids: string[] }[] }
 export interface WeeklyContent {
-  en: { title: string; body: string; themes: { name: string; summary: string; paper_ids: string[] }[] };
-  fa: { title: string; body: string; themes: { name: string; summary: string; paper_ids: string[] }[] };
+  en: WeeklyLang;
+  fa?: WeeklyLang | null;
 }
 
-export function weeklySystem(profile: string): string {
+export function weeklySystem(profile: string, withFa = true): string {
+  if (!withFa) {
+    return `You write a short weekly research briefing for one reader.
+
+READER'S INTERESTS:
+${profile}
+
+From the papers featured this week, identify 2-4 themes or trends, explain what is moving and why it matters to the reader, and point to the papers that show it.
+"body" is 120-200 words in plain prose (paragraphs separated by blank lines).
+
+Reply in JSON only:
+{"en": {"title": "...", "body": "...", "themes": [{"name": "...", "summary": "1-2 sentences", "paper_ids": ["2412.01234"]}]}}`;
+  }
   return `You write a short weekly research briefing for one reader.
 
 READER'S INTERESTS:
@@ -160,6 +207,19 @@ From the papers featured this week, identify 2-4 themes or trends, explain what 
 Reply in JSON only:
 {"en": {"title": "...", "body": "...", "themes": [{"name": "...", "summary": "1-2 sentences", "paper_ids": ["2412.01234"]}]},
  "fa": {"title": "...", "body": "...", "themes": [{"name": "...", "summary": "...", "paper_ids": ["2412.01234"]}]}}`;
+}
+
+export function translateWeeklySystem(): string {
+  return `You translate a weekly research briefing for a Persian-speaking reader.\n${TRANSLATE_RULES}\nKeep "paper_ids" unchanged.`;
+}
+
+export function applyWeeklyTranslation(w: WeeklyContent, raw: unknown): WeeklyContent {
+  const r = (raw ?? {}) as Partial<WeeklyLang>;
+  if (typeof r.title !== 'string' || typeof r.body !== 'string' || !r.body.trim()) throw new Error('Persian briefing is incomplete');
+  const themes = w.en.themes.map((t, i) => ({
+    name: String(r.themes?.[i]?.name ?? t.name), summary: String(r.themes?.[i]?.summary ?? ''), paper_ids: t.paper_ids,
+  }));
+  return { ...w, fa: { title: r.title.trim(), body: r.body.trim(), themes } };
 }
 
 export function weeklyUser(items: { id: string; title: string; tldr: string; tags: string[] }[]): string {

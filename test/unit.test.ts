@@ -227,3 +227,39 @@ describe('OpenAlex (older papers)', () => {
     expect(t).toContain('Worth revisiting');
   });
 });
+
+describe('English-only with on-demand Persian', () => {
+  it('generates English-only prompts and accepts English-only answers', async () => {
+    const { summarySystem, weeklySystem } = await import('../src/prompts');
+    expect(summarySystem('p', false)).not.toContain('"fa"');
+    expect(summarySystem('p', true)).toContain('"fa"');
+    expect(weeklySystem('p', false)).not.toContain('"fa"');
+    const s = normalizeSummary({ ...mockSummary('X'), fa: undefined }, false);
+    expect(s.fa).toBeNull();
+    expect(s.en.tldr).toBeTruthy();
+  });
+  it('merges a Persian translation, glossary included', async () => {
+    const { applySummaryTranslation, mockTranslation } = await import('../src/prompts');
+    const base = { ...mockSummary('X'), fa: null };
+    const out = applySummaryTranslation(base, mockTranslation(base));
+    expect(out.fa?.tldr).toMatch(/[\u0600-\u06FF]/);
+    expect(out.glossary[0].fa).toBe('تعریف آزمایشی');
+    expect(() => applySummaryTranslation(base, { fa: {} })).toThrow(/incomplete/);
+  });
+  it('falls back to English in email, Telegram and the Persian RSS', () => {
+    const it0 = { id: '2612.10001', run_date: '2026-12-21', rank: 1, status: 'ready', attempts: 0, deep: 0, title: 'T', abstract: 'a', authors: ['A'],
+      categories: [], hf_upvotes: 0, code_url: null, thumb_url: null, score_sim: 0.5, score_llm: 8, score: 0.8, topic: 'X', reason: null,
+      summary: { ...mockSummary('T'), fa: null }, model: 'm', prompt_version: 'v2', created_at: '', kind: 'daily', year: null, citations: null } as Item;
+    const e = buildEmail(DEFAULT_SETTINGS, '2026-12-21', [it0], null);
+    expect(e.html).not.toContain('خلاصه:');
+    expect(e.html).toContain(it0.summary!.en.tldr);
+    expect(buildTelegram(DEFAULT_SETTINGS, '2026-12-21', [it0], null).join('')).not.toContain('🇮🇷');
+    const fa = buildRss(DEFAULT_SETTINGS, [it0], 'fa');
+    expect(fa).toContain(it0.summary!.en.tldr);
+    expect(fa).not.toContain('dir="rtl"');
+  });
+  it('defaults to English display and on-demand Persian', () => {
+    expect(DEFAULT_SETTINGS.defaultLang).toBe('en');
+    expect(DEFAULT_SETTINGS.persianMode).toBe('onDemand');
+  });
+});
