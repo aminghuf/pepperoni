@@ -12,7 +12,7 @@
   const line = document.getElementById('run-line');
   const logEl = document.getElementById('run-log');
   const render = (r) => {
-    const stages = ['fetch', 'embed', 'rerank', 'summarize', 'weekly', 'deliver', 'done'];
+    const stages = ['fetch', 'embed', 'rerank', 'classics', 'summarize', 'weekly', 'deliver', 'done'];
     const idx = stages.indexOf(r.stage);
     $$('.stage').forEach((el) => {
       const i = stages.indexOf(el.dataset.stage);
@@ -25,9 +25,11 @@
   $$('[data-run]').forEach((btn) => btn.addEventListener('click', async () => {
     $$('[data-run]').forEach((b) => (b.disabled = true));
     let mode = btn.dataset.run;
+    const date = mode === 'backfill' ? document.getElementById('backfill-date').value : undefined;
+    if (mode === 'backfill' && !date) { line.textContent = 'Pick a day first.'; $$('[data-run]').forEach((b) => (b.disabled = false)); return; }
     try {
       for (let i = 0; i < 60; i++) {
-        const res = await fetch('/admin/api/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode }) });
+        const res = await fetch('/admin/api/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode, date }) });
         const r = await res.json();
         if (!res.ok) { line.textContent = r.error || 'Request failed'; break; }
         render(r);

@@ -1,8 +1,9 @@
 import type { Candidate, Env, Interest, RunRow } from './types';
 import { getSettings, bumpCache, type Settings } from './settings';
-import { fetchArxivListing, fetchArxivFullText, parseArxivRss } from './sources/arxiv';
+import { fetchArxivListing, fetchArxivFullText, fetchArxivByWindow, parseArxivRss } from './sources/arxiv';
 import { FIXTURE_RSS } from './sources/fixture';
 import { fetchHFDaily, mergeCandidates } from './sources/hf';
+import { searchClassics, type ClassicCandidate } from './sources/openalex';
 import { embedTexts, paperText, QUERY_PREFIX } from './embed';
 import { blendScores, centroid, mmrSelect, scorePaper, type Profile, type Vec } from './rank';
 import { chatJSON, type Usage } from './llm';
@@ -16,8 +17,8 @@ import { addDays, localParts, parseJSON, pool } from './util';
 import { sendEmailDigest } from './deliver/email';
 import { sendTelegramDigest } from './deliver/telegram';
 
-export type Stage = 'fetch' | 'embed' | 'rerank' | 'summarize' | 'weekly' | 'deliver' | 'done';
-export const STAGES: Stage[] = ['fetch', 'embed', 'rerank', 'summarize', 'weekly', 'deliver', 'done'];
+export type Stage = 'fetch' | 'embed' | 'rerank' | 'classics' | 'summarize' | 'weekly' | 'deliver' | 'done';
+export const STAGES: Stage[] = ['fetch', 'embed', 'rerank', 'classics', 'summarize', 'weekly', 'deliver', 'done'];
 
 interface Stats {
   feedDate?: string;
@@ -33,6 +34,9 @@ interface Stats {
   rerankFallback?: boolean;
   fetchTries?: number;
   retryAt?: string;
+  /** Edition for a past day, built from the arXiv API instead of the RSS feed. */
+  backfill?: boolean;
+  classics?: number;
 }
 
 interface Ctx {
@@ -182,6 +186,7 @@ const HANDLERS: Record<Stage, (ctx: Ctx) => Promise<Stage>> = {
   fetch: stageFetch,
   embed: stageEmbed,
   rerank: stageRerank,
+  classics: stageClassics,
   summarize: stageSummarize,
   weekly: stageWeekly,
   deliver: stageDeliver,
@@ -190,6 +195,7 @@ const HANDLERS: Record<Stage, (ctx: Ctx) => Promise<Stage>> = {
 
 async function stageFetch(ctx: Ctx): Promise<Stage> {
   const { env, s, date } = ctx;
+  if (ctx.stats.backfill) return fetchBackfill(ctx);
   const listing = env.MOCK_SOURCES === '1' ? parseArxivRss(FIXTURE_RSS) : await fetchArxivListing(s.categories);
   const prev = await env.DB.prepare(`SELECT stats FROM runs WHERE run_date < ? AND status = 'done' ORDER BY run_date DESC LIMIT 1`).bind(date).first<{ stats: string }>();
   const prevIds = new Set(parseJSON<{ firstIds?: string[] }>(prev?.stats, {}).firstIds ?? []);
@@ -201,6 +207,22 @@ async function stageFetch(ctx: Ctx): Promise<Stage> {
 
   const arxiv = listing.filter((c) => !(s.skipReplacements && (c.announce_type ?? '').startsWith('replace')));
   const hf = s.includeHF && env.MOCK_SOURCES !== '1' ? await fetchHFDaily([date, addDays(date, -1)]) : [];
+  return storeCandidates(ctx, listing.length, arxiv, hf);
+}
+
+/** arXiv announces at 20:00 US Eastern the papers submitted in the 24 h before 14:00 Eastern. */
+async function fetchBackfill(ctx: Ctx): Promise<Stage> {
+  const { s, date } = ctx;
+  const to = new Date(`${addDays(date, -1)}T19:00:00Z`);
+  const from = new Date(to.getTime() - 24 * 3600_000);
+  const listing = await fetchArxivByWindow(s.categories, from, to);
+  log(ctx, `Past-day test for ${date}: arXiv API returned ${listing.length} papers submitted ${from.toISOString().slice(0, 16)} to ${to.toISOString().slice(0, 16)} UTC.`);
+  const hf = s.includeHF ? await fetchHFDaily([date, addDays(date, -1)]) : [];
+  return storeCandidates(ctx, listing.length, listing, hf);
+}
+
+async function storeCandidates(ctx: Ctx, listed: number, arxiv: Candidate[], hf: Candidate[]): Promise<Stage> {
+  const { env, s, date } = ctx;
   let all = mergeCandidates(arxiv, hf, s.includeHF);
 
   // Never feature the same paper twice.
@@ -213,11 +235,11 @@ async function stageFetch(ctx: Ctx): Promise<Stage> {
   const kw = s.excludeKeywords.map((k) => k.toLowerCase()).filter(Boolean);
   all = all.filter((c) => !featured.has(c.id) && !kw.some((k) => `${c.title} ${c.abstract}`.toLowerCase().includes(k)));
 
-  ctx.stats.fetched = listing.length;
+  ctx.stats.fetched = listed;
   delete ctx.stats.retryAt;
   ctx.stats.hf = hf.length;
   ctx.stats.candidates = all.length;
-  log(ctx, `Fetched ${listing.length} arXiv + ${hf.length} Hugging Face papers → ${all.length} new candidates.`);
+  log(ctx, `Fetched ${listed} arXiv + ${hf.length} Hugging Face papers → ${all.length} new candidates.`);
   if (!all.length) return skipOrWeekly(ctx);
 
   await env.DB.prepare('DELETE FROM candidates WHERE run_date = ?').bind(date).run();
@@ -247,7 +269,7 @@ function waitForListing(ctx: Ctx, why: string): Stage {
 }
 
 function skipOrWeekly(ctx: Ctx): Stage {
-  if (weeklyDue(ctx)) return 'weekly';
+  if (weeklyDue(ctx)) return 'classics';
   ctx.run.status = 'skipped';
   ctx.run.finished_at = new Date().toISOString();
   return 'done';
@@ -365,7 +387,7 @@ async function stageRerank(ctx: Ctx): Promise<Stage> {
     s.diversity,
   );
 
-  await env.DB.prepare(`DELETE FROM items WHERE run_date = ?`).bind(date).run();
+  await env.DB.prepare(`DELETE FROM items WHERE run_date = ? AND kind = 'daily'`).bind(date).run();
   await env.DB.batch(chosen.map((p, i) => env.DB.prepare(
     `INSERT OR REPLACE INTO items (id, run_date, rank, status, deep, title, abstract, authors, categories, hf_upvotes, code_url, thumb_url,
        score_sim, score_llm, score, topic, reason, embedding, prompt_version)
@@ -374,6 +396,68 @@ async function stageRerank(ctx: Ctx): Promise<Stage> {
     p.sim, llmScores.get(p.id)?.score ?? 0, p.score, p.topic, llmScores.get(p.id)?.reason ?? null, p.embedding, PROMPT_VERSION)));
   ctx.stats.selected = chosen.length;
   log(ctx, `Selected ${chosen.length} papers from a pool of ${poolRows.length}.`);
+  return 'classics';
+}
+
+/**
+ * Weekly "worth revisiting" slot: older, well-cited arXiv papers that match the
+ * interests and were never featured. Runs on the weekly day; failures never block the edition.
+ */
+async function stageClassics(ctx: Ctx): Promise<Stage> {
+  const { env, s, date } = ctx;
+  if (!weeklyDue(ctx) || !s.classicsEnabled || s.classicsCount <= 0 || ctx.stats.classics !== undefined) return 'summarize';
+  ctx.stats.classics = 0;
+  try {
+    const interests = await getInterests(env);
+    const topics = interests.filter((i) => i.kind === 'topic').sort((a, b) => b.weight - a.weight).slice(0, 8);
+    const toYear = Number(date.slice(0, 4)) - 1;
+    const pool = new Map<string, ClassicCandidate>();
+    for (const t of topics) {
+      const query = `${t.label} ${t.description.split(/[,.:;]/)[0]}`.slice(0, 160);
+      try {
+        for (const c of await searchClassics(query, { fromYear: s.classicsFromYear, toYear, minCitations: s.classicsMinCitations, apiKey: env.OPENALEX_API_KEY })) {
+          if (!pool.has(c.id)) pool.set(c.id, c);
+        }
+      } catch (e) {
+        log(ctx, `Older papers search for "${t.label}" failed: ${(e as Error).message}`);
+        if (/daily budget/.test((e as Error).message)) break;
+      }
+    }
+    let cands = [...pool.values()];
+    if (cands.length) {
+      const featured = new Set<string>();
+      for (let i = 0; i < cands.length; i += 90) {
+        const ids = cands.slice(i, i + 90).map((c) => c.id);
+        const r = await env.DB.prepare(`SELECT id FROM items WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ id: string }>();
+        for (const x of r.results ?? []) featured.add(x.id);
+      }
+      cands = cands.filter((c) => !featured.has(c.id));
+    }
+    if (!cands.length) {
+      log(ctx, 'No older papers found this week.');
+      return 'summarize';
+    }
+    await ensureInterestEmbeddings(env, s);
+    const profile = await loadProfile(env, s);
+    const vecs = await embedTexts(env, s.embedModel, cands.map((c) => paperText(c.title, c.abstract)));
+    const scored = cands.map((c, k) => {
+      const sc = scorePaper(vecs[k], profile);
+      // Relevance first; citations only break ties between similarly relevant papers.
+      return { ...c, vec: vecs[k], topic: sc.topic, sim: sc.sim, score: sc.sim + 0.02 * Math.log10(1 + c.citations) };
+    });
+    const chosen = mmrSelect(scored, s.classicsCount, s.diversity);
+    await env.DB.batch(chosen.map((c, i) => env.DB.prepare(
+      `INSERT OR REPLACE INTO items (id, run_date, rank, status, deep, title, abstract, authors, categories, hf_upvotes, score_sim, score_llm, score,
+         topic, reason, embedding, prompt_version, kind, year, citations)
+       VALUES (?, ?, ?, 'pending', 0, ?, ?, ?, '[]', 0, ?, 0, ?, ?, ?, ?, ?, 'classic', ?, ?)`,
+    ).bind(c.id, date, 100 + i + 1, c.title, c.abstract, JSON.stringify(c.authors), c.sim, Math.min(1, c.sim), c.topic,
+      `A well-cited ${c.year} paper (${c.citations.toLocaleString('en')} citations) that matches your interest in ${c.topic ?? 'your topics'}.`,
+      JSON.stringify(c.vec), PROMPT_VERSION, c.year, c.citations)));
+    ctx.stats.classics = chosen.length;
+    log(ctx, `Added ${chosen.length} older papers worth revisiting (from ${cands.length} candidates).`);
+  } catch (e) {
+    log(ctx, `Older papers slot skipped: ${(e as Error).message}`);
+  }
   return 'summarize';
 }
 
@@ -444,7 +528,7 @@ async function stageWeekly(ctx: Ctx): Promise<Stage> {
   const exists = await env.DB.prepare('SELECT 1 FROM weekly WHERE week_end = ?').bind(date).first();
   if (exists) return 'deliver';
   const r = await env.DB.prepare(
-    `SELECT id, title, summary, topic FROM items WHERE status = 'ready' AND run_date > ? AND run_date <= ? ORDER BY score DESC LIMIT 40`,
+    `SELECT id, title, summary, topic FROM items WHERE status = 'ready' AND kind = 'daily' AND run_date > ? AND run_date <= ? ORDER BY score DESC LIMIT 40`,
   ).bind(addDays(date, -7), date).all<{ id: string; title: string; summary: string; topic: string | null }>();
   const rows = (r.results ?? []).map((x) => {
     const sm = parseJSON<{ en?: { tldr?: string }; tags?: string[] }>(x.summary, {});

@@ -3,6 +3,17 @@ import { decodeEntities, squash } from '../util';
 
 const UA = 'feed.aminghuf.com research digest (Cloudflare Worker)';
 
+/** arXiv's API often answers 429 to shared cloud IPs; back off and retry a few times. */
+async function arxivApi(url: string): Promise<string> {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url, { headers: { 'User-Agent': UA } });
+    if (res.ok) return res.text();
+    if (res.status !== 429 && res.status < 500) throw new Error(`arXiv API ${res.status}`);
+    if (attempt >= 3) throw new Error(`arXiv API ${res.status} after retries`);
+    await new Promise((r) => setTimeout(r, 4000 * 2 ** attempt));
+  }
+}
+
 function tag(block: string, name: string): string | null {
   const m = block.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`));
   return m ? m[1] : null;
@@ -63,12 +74,29 @@ export function parseArxivAtom(xml: string): Candidate[] {
   }).filter((c) => c.id && c.title);
 }
 
+/**
+ * Papers submitted in a time window (UTC), via the arXiv API. Used to build an
+ * edition for a past day, since the RSS feed only shows the latest announcement.
+ */
+export async function fetchArxivByWindow(categories: string[], fromUtc: Date, toUtc: Date, max = 1500): Promise<Candidate[]> {
+  const stamp = (d: Date) => d.toISOString().replace(/[-:T]/g, '').slice(0, 12);
+  const cats = categories.map((c) => `cat:${c}`).join(' OR ');
+  const q = `(${cats}) AND submittedDate:[${stamp(fromUtc)} TO ${stamp(toUtc)}]`;
+  const seen = new Map<string, Candidate>();
+  for (let start = 0; start < max; start += 500) {
+    const url = `https://export.arxiv.org/api/query?search_query=${encodeURIComponent(q)}&sortBy=submittedDate&sortOrder=descending&start=${start}&max_results=500`;
+    const page = parseArxivAtom(await arxivApi(url));
+    for (const c of page) if (!seen.has(c.id)) seen.set(c.id, { ...c, announce_type: 'new' });
+    if (page.length < 500) break;
+    await new Promise((r) => setTimeout(r, 3000)); // arXiv asks for 3 s between API calls
+  }
+  return [...seen.values()];
+}
+
 export async function lookupArxiv(ids: string[]): Promise<Candidate[]> {
   if (!ids.length) return [];
   const url = `https://export.arxiv.org/api/query?id_list=${ids.map(encodeURIComponent).join(',')}&max_results=${ids.length}`;
-  const res = await fetch(url, { headers: { 'User-Agent': UA } });
-  if (!res.ok) throw new Error(`arXiv API ${res.status}`);
-  return parseArxivAtom(await res.text());
+  return parseArxivAtom(await arxivApi(url));
 }
 
 export interface FullText {

@@ -4,7 +4,7 @@ import type { Interest, RunRow } from '../types';
 import type { Settings } from '../settings';
 import { parseJSON } from '../util';
 
-const STAGES = ['fetch', 'embed', 'rerank', 'summarize', 'weekly', 'deliver', 'done'];
+const STAGES = ['fetch', 'embed', 'rerank', 'classics', 'summarize', 'weekly', 'deliver', 'done'];
 
 export const AdminLayout: FC<{ s: Settings; path: string; title: string; children?: Child; flash?: string }> = ({ s, path, title, children, flash }) => (
   <html lang="en" data-theme="auto">
@@ -15,7 +15,7 @@ export const AdminLayout: FC<{ s: Settings; path: string; title: string; childre
       <title>{title} · Admin · {s.siteTitle}</title>
       <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&family=Fraunces:opsz,wght@9..144,600&display=swap" />
-      <link rel="stylesheet" href="/styles.css?v=3" />
+      <link rel="stylesheet" href="/styles.css?v=4" />
       <script>{raw(`(function(){try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}})();`)}</script>
     </head>
     <body class="admin">
@@ -40,7 +40,7 @@ export const AdminLayout: FC<{ s: Settings; path: string; title: string; childre
         {children}
       </main>
       <script src="/app.js?v=3" defer></script>
-      <script src="/admin.js?v=4" defer></script>
+      <script src="/admin.js?v=6" defer></script>
     </body>
   </html>
 );
@@ -50,7 +50,7 @@ export const LoginPage: FC<{ s: Settings; error?: string; configured: boolean }>
     <head>
       <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="robots" content="noindex" />
       <title>Log in · {s.siteTitle}</title>
-      <link rel="stylesheet" href="/styles.css?v=3" />
+      <link rel="stylesheet" href="/styles.css?v=4" />
     </head>
     <body class="admin login-body">
       <form class="login card-box" method="post" action="/admin/login">
@@ -90,6 +90,10 @@ export const Dashboard: FC<{ s: Settings; runs: RunRow[]; today: string; checks:
           <div class="btn-row">
             <button class="btn" data-run="start">Run now</button>
             <button class="btn ghost" data-run="reset" data-confirm="Delete today's results and run again from scratch?">Reset &amp; re-run today</button>
+          </div>
+          <div class="btn-row backfill">
+            <label class="muted small">Test with a past day <input type="date" id="backfill-date" max={today} /></label>
+            <button class="btn ghost small" data-run="backfill">Build that edition</button>
           </div>
           <pre class="log" id="run-log" hidden></pre>
         </div>
@@ -265,6 +269,12 @@ export const SettingsPage: FC<{ s: Settings; flash?: string }> = ({ s, flash }) 
         <Field label="Day">
           <select name="weeklyDay">{['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => <option value={String(i)} selected={s.weeklyDay === i}>{d}</option>)}</select>
         </Field>
+        <label class="check"><input type="checkbox" name="classicsEnabled" checked={s.classicsEnabled} /> Add older, well-cited papers worth revisiting (same day, from OpenAlex)</label>
+        <div class="grid-3">
+          <Field label="Older papers per week"><input type="number" name="classicsCount" min="0" max="10" value={String(s.classicsCount)} /></Field>
+          <Field label="Minimum citations"><input type="number" name="classicsMinCitations" min="0" value={String(s.classicsMinCitations)} /></Field>
+          <Field label="Published from year"><input type="number" name="classicsFromYear" min="1990" value={String(s.classicsFromYear)} /></Field>
+        </div>
       </fieldset>
 
       <div class="sticky-save"><button class="btn" type="submit">Save settings</button></div>
