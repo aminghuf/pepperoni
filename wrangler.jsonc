@@ -5,12 +5,11 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "routes": [{ "pattern": "feed.aminghuf.com", "custom_domain": true }],
-  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": false },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "aminghuf-feed",
-      "database_id": "REPLACE_WITH_D1_ID",
+      "database_id": "2c2eda65-0d42-4d34-ad37-2e4d748b4569",
       "migrations_dir": "migrations"
     }
   ],
