@@ -32,8 +32,8 @@ kbd { font: 11px var(--mono); border: 1px solid var(--line); border-bottom-width
 html[data-lang="en"] .l-fa { display: none !important; }
 html[data-lang="fa"] .l-en { display: none !important; }
 html[data-lang="both"] .l-fa:not(span) { margin-top: 6px; }
-html[data-lang="both"] span.l-fa::before { content: " · "; }
-html[data-lang="both"] .why-label span.l-fa::before, html[data-lang="both"] summary span.l-fa::before { content: " / "; }
+html[data-lang="both"] span.l-en + span.l-fa { margin-left: .55em; padding-left: .55em; border-left: 1px solid currentColor; border-left-color: color-mix(in srgb, currentColor 35%, transparent); }
+html[data-lang="both"] .hero-date .l-fa { text-align: left; border: 0; margin: 0; padding: 0; }
 
 /* ---------- Masthead ---------- */
 .masthead { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--line); }
