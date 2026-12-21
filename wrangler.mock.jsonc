@@ -1,0 +1,24 @@
+// Local development without Cloudflare account access: no AI/email bindings.
+// Use with MOCK_LLM, MOCK_AI and MOCK_SOURCES (see package.json "dev:mock").
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "aminghuf-feed-mock",
+  "main": "src/index.tsx",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": false },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "aminghuf-feed",
+      "database_id": "REPLACE_WITH_D1_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // One tick every 15 minutes. Each tick does a bounded slice of the daily pipeline,
+  // so a run resumes safely after any failure. The tick is a no-op once today's run is done.
+  "triggers": { "crons": ["*/15 * * * *"] },
+  // Workers Paid plan only: uncomment to allow up to 2 minutes of CPU per tick.
+  // "limits": { "cpu_ms": 120000 },
+  "observability": { "enabled": true }
+}
