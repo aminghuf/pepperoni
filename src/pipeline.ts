@@ -65,6 +65,8 @@ export interface TickResult {
 const MAX_ERRORS = 6;
 /** arXiv's feed can update late: keep checking every 30 minutes for up to 6 hours. */
 const MAX_FETCH_TRIES = 12;
+/** A real weekday listing has hundreds of new papers; fewer means arXiv is mid-update. */
+const MIN_FRESH = 25;
 const FETCH_RETRY_MS = 30 * 60_000;
 
 function log(ctx: Ctx, m: string) {
@@ -199,9 +201,18 @@ async function stageFetch(ctx: Ctx): Promise<Stage> {
   const listing = env.MOCK_SOURCES === '1' ? parseArxivRss(FIXTURE_RSS) : await fetchArxivListing(s.categories);
   const prev = await env.DB.prepare(`SELECT stats FROM runs WHERE run_date < ? AND status = 'done' ORDER BY run_date DESC LIMIT 1`).bind(date).first<{ stats: string }>();
   const prevIds = new Set(parseJSON<{ firstIds?: string[] }>(prev?.stats, {}).firstIds ?? []);
-  const firstIds = listing.slice(0, 5).map((c) => c.id);
-  if (!listing.length || firstIds.every((id) => prevIds.has(id))) {
-    return waitForListing(ctx, listing.length ? 'arXiv listing has not changed since the last run' : 'arXiv listing is empty');
+  const fresh = listing.filter((c) => !(c.announce_type ?? '').startsWith('replace'));
+  const firstIds = fresh.slice(0, 5).map((c) => c.id);
+  const unchanged = firstIds.length > 0 && firstIds.every((id) => prevIds.has(id));
+  const why = !listing.length ? 'arXiv listing is empty'
+    : unchanged ? 'arXiv listing has not changed since the last run'
+    : fresh.length < MIN_FRESH ? `arXiv listing looks mid-update (${fresh.length} new of ${listing.length} entries)`
+    : null;
+  if (why) {
+    const lastTry = (ctx.stats.fetchTries ?? 0) + 1 >= MAX_FETCH_TRIES;
+    // On the last check, use a thin listing rather than nothing (never an unchanged one).
+    if (!(lastTry && fresh.length > 0 && !unchanged)) return waitForListing(ctx, why);
+    log(ctx, `${why}; last check, using it anyway.`);
   }
   (ctx.stats as Stats & { firstIds?: string[] }).firstIds = firstIds;
 
