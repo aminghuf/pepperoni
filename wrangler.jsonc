@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "aminghuf-feed",
+  "main": "src/index.tsx",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "routes": [{ "pattern": "feed.aminghuf.com", "custom_domain": true }],
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": false },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "aminghuf-feed",
+      "database_id": "REPLACE_WITH_D1_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "ai": { "binding": "AI" },
+  "send_email": [{ "name": "EMAIL" }],
+  // One tick every 15 minutes. Each tick does a bounded slice of the daily pipeline,
+  // so a run resumes safely after any failure. The tick is a no-op once today's run is done.
+  "triggers": { "crons": ["*/15 * * * *"] },
+  // Workers Paid plan only: uncomment to allow up to 2 minutes of CPU per tick.
+  // "limits": { "cpu_ms": 120000 },
+  "observability": { "enabled": true }
+}
