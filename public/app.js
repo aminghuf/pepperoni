@@ -85,6 +85,13 @@
     g.querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.signal) === signal));
   }));
 
+  // Hide figures that fail to load instead of showing a broken image.
+  $$('.card-fig img').forEach((img) => {
+    const drop = () => img.closest('.card-fig')?.remove();
+    if (img.complete && img.naturalWidth === 0) drop();
+    else img.addEventListener('error', drop);
+  });
+
   // Offline support
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 })();
