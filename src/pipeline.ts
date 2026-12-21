@@ -92,7 +92,11 @@ const timeLeft = (ctx: Ctx) => ctx.deadline - Date.now();
  * Advance today's run by as much work as fits in the time budget.
  * Safe to call any time and concurrently: a lease keeps one tick working at once.
  */
-export async function tick(env: Env, opts: { budgetMs: number; force?: boolean; now?: Date; date?: string }): Promise<TickResult | null> {
+/**
+ * force: start today's run even before the scheduled time.
+ * skipWait: also skip a pending "check arXiv again later" wait (one explicit Run now click).
+ */
+export async function tick(env: Env, opts: { budgetMs: number; force?: boolean; skipWait?: boolean; now?: Date; date?: string }): Promise<TickResult | null> {
   const now = opts.now ?? new Date();
   const s = await getSettings(env, true);
   const lp = localParts(now, s.timezone);
@@ -108,7 +112,7 @@ export async function tick(env: Env, opts: { budgetMs: number; force?: boolean; 
   }
   if (['done', 'skipped', 'failed'].includes(run.status)) return result(run);
   const retryAt = parseJSON<Stats>(run.stats, {}).retryAt;
-  if (run.status === 'pending' && retryAt && retryAt > now.toISOString() && !opts.force) return result(run);
+  if (run.status === 'pending' && retryAt && retryAt > now.toISOString() && !opts.skipWait) return result(run);
 
   const leaseUntil = new Date(Date.now() + opts.budgetMs + 60_000).toISOString();
   const got = await env.DB.prepare(

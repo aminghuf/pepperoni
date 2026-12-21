@@ -33,6 +33,10 @@
         render(r);
         mode = 'continue';
         if (['done', 'skipped', 'failed'].includes(r.status)) break;
+        if (r.status === 'pending' && r.stats?.retryAt) {
+          line.textContent += ` · waiting for arXiv, next automatic check at ${r.stats.retryAt.slice(11, 16)} UTC`;
+          break;
+        }
         if (r.busy) await new Promise((ok) => setTimeout(ok, 4000));
       }
     } finally {

@@ -40,7 +40,7 @@ export const AdminLayout: FC<{ s: Settings; path: string; title: string; childre
         {children}
       </main>
       <script src="/app.js?v=3" defer></script>
-      <script src="/admin.js?v=3" defer></script>
+      <script src="/admin.js?v=4" defer></script>
     </body>
   </html>
 );

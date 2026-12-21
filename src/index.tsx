@@ -246,8 +246,11 @@ app.post('/admin/api/run', async (c) => {
   const s = await getSettings(c.env, true);
   const body = await c.req.json<{ mode?: string }>().catch(() => ({} as { mode?: string }));
   const today = localParts(new Date(), s.timezone).date;
-  if (body.mode === 'reset') await resetRun(c.env, today);
-  const r = await tick(c.env, { budgetMs: 20_000, force: true, date: today });
+  const existing = await getRun(c.env, today);
+  // "Run now" on a day that was skipped or failed starts it over; a finished day needs an explicit reset.
+  if (body.mode === 'reset' || (body.mode === 'start' && existing && ['skipped', 'failed'].includes(existing.status))) await resetRun(c.env, today);
+  // Only an explicit click skips the "check arXiv again later" wait; the page's follow-up polls respect it.
+  const r = await tick(c.env, { budgetMs: 20_000, force: true, skipWait: body.mode === 'start' || body.mode === 'reset', date: today });
   const run = await getRun(c.env, today);
   return c.json({ ...r, log: parseJSON<{ t: string; m: string }[]>(run?.log, []).slice(-30) });
 });
