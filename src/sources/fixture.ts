@@ -1,0 +1,25 @@
+/** Sample arXiv RSS used only when MOCK_SOURCES=1 (local development and tests). Not real papers. */
+const P: [string, string, string, string, string][] = [
+  ['2612.10001', 'Low-Rank Adapters for Financial Time-Series Foundation Models', 'We fine-tune a time-series foundation model on equity and FX returns using low-rank adapters. With 0.4% of parameters trained, the adapted model improves out-of-sample Sharpe of a simple long-short strategy by 0.3 over the frozen model and beats task-specific LSTMs on volatility forecasting.', 'Ana Ruiz, Wei Chen, Omar Haddad', 'q-fin.ST, cs.LG'],
+  ['2612.10002', 'Deep Reinforcement Learning for Optimal Execution in Limit Order Books', 'We train a reinforcement learning agent to execute large orders in a simulated limit order book calibrated to NASDAQ data. The agent reduces implementation shortfall by 18% compared with TWAP and adapts to intraday liquidity patterns.', 'Lena Kraus, Rahul Mehta', 'q-fin.TR, cs.LG'],
+  ['2612.10003', 'Predictive Autoscaling of Kubernetes Workloads with Transformer Forecasts', 'We present a Kubernetes autoscaler that forecasts request load with a lightweight transformer and scales pods ahead of demand. On production traces it cuts SLO violations by 42% while using 15% fewer CPU hours than the Horizontal Pod Autoscaler.', 'Jonas Berg, Mei Lin, Sara Okafor', 'cs.DC, cs.LG'],
+  ['2612.10004', 'Direct Preference Optimization Without Reference Models', 'We propose a variant of direct preference optimization that removes the reference model, halving memory during alignment fine-tuning of LLMs. On instruction-following benchmarks it matches DPO while training 1.7x faster.', 'Priya Natarajan, Tom Fischer', 'cs.CL, cs.LG'],
+  ['2612.10005', 'Agents That Plan With Tools: A Benchmark for Multi-Step Financial Analysis', 'We introduce a benchmark of 1,200 multi-step financial analysis tasks requiring LLM agents to call tools such as spreadsheets, SQL and market data APIs. The best agent solves 41% of tasks; failures are dominated by planning errors rather than tool misuse.', 'Diego Alvarez, Hana Sato, Kofi Mensah', 'cs.AI, q-fin.GN'],
+  ['2612.10006', 'Graph Neural Networks for Credit Card Fraud Detection at Scale', 'We model card transactions as a temporal graph and train a GNN that flags fraud in real time. Deployed at a mid-size bank, it raised recall at fixed precision from 61% to 74%.', 'Marta Novak, Ibrahim Yusuf', 'cs.LG, q-fin.RM'],
+  ['2612.10007', 'Speculative Decoding on Shared GPU Clusters', 'We study speculative decoding for LLM serving on multi-tenant GPU clusters managed by Kubernetes. A scheduler that co-locates draft and target models improves throughput by 2.1x at equal latency.', 'Chen Hao, Emily Park', 'cs.DC, cs.LG'],
+  ['2612.10008', 'Protein Folding With Diffusion Priors', 'We apply diffusion priors to protein structure prediction and report improved accuracy on CASP targets.', 'R. Gupta, L. Moreau', 'q-bio.BM, cs.LG'],
+  ['2612.10009', 'Synthetic Data for Fine-Tuning Small Language Models on Earnings Calls', 'We generate synthetic question-answer pairs from earnings call transcripts and fine-tune a 3B-parameter model. It matches a 70B model on financial QA while being 20x cheaper to serve.', 'Olivia Grant, Arjun Rao', 'cs.CL, q-fin.CP'],
+  ['2612.10010', 'Portfolio Optimization Under Regime Shifts With Bayesian Neural Networks', 'We combine Bayesian neural networks with mean-variance optimization to adapt portfolios to market regime changes, reducing drawdowns by 25% in backtests from 2000 to 2025.', 'Felix Wagner, Yuki Tanaka', 'q-fin.PM, stat.ML'],
+  ['2612.10011', 'A Survey of Image Segmentation in Medical Imaging', 'We survey recent methods for medical image segmentation, covering U-Net variants and foundation models.', 'K. Lee, P. Silva', 'eess.IV, cs.CV'],
+  ['2612.10012', 'Scaling Laws for Mixture-of-Experts Fine-Tuning', 'We measure how fine-tuning performance of mixture-of-experts LLMs scales with data and number of active experts, and give a recipe that saves 30% compute.', 'Nadia Benali, George Wu', 'cs.LG, cs.CL'],
+  ['2612.10013', 'Market Making With Inventory Constraints via Deep Hedging', 'We extend deep hedging to market making with inventory limits and show improved risk-adjusted PnL on crypto exchange data.', 'Pablo Ortega, Mina Kim', 'q-fin.TR, q-fin.CP'],
+  ['2612.10014', 'eBPF-Based Observability for Service Meshes', 'We build an eBPF observability layer for Kubernetes service meshes that removes sidecars and cuts latency overhead by 60%.', 'Sven Larsen, Aisha Bello', 'cs.NI, cs.DC'],
+];
+
+export const FIXTURE_RSS = `<?xml version="1.0"?><rss version="2.0"><channel><title>fixture</title>
+${P.map(([id, title, abs, authors, cats]) => `<item><title>${title}</title><link>https://arxiv.org/abs/${id}</link>
+<description>arXiv:${id}v1 Announce Type: new
+Abstract: ${abs}</description><guid isPermaLink="false">oai:arXiv.org:${id}v1</guid>
+${cats.split(', ').map((c) => `<category>${c}</category>`).join('')}
+<arxiv:announce_type>new</arxiv:announce_type><dc:creator>${authors}</dc:creator></item>`).join('\n')}
+</channel></rss>`;

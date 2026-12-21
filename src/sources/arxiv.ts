@@ -1,0 +1,112 @@
+import type { Candidate } from '../types';
+import { decodeEntities, squash } from '../util';
+
+const UA = 'feed.aminghuf.com research digest (Cloudflare Worker)';
+
+function tag(block: string, name: string): string | null {
+  const m = block.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`));
+  return m ? m[1] : null;
+}
+
+/** Parse arXiv's RSS 2.0 listing (rss.arxiv.org). */
+export function parseArxivRss(xml: string): Candidate[] {
+  const out: Candidate[] = [];
+  const items = xml.split('<item>').slice(1);
+  for (const raw of items) {
+    const block = raw.split('</item>')[0];
+    const link = tag(block, 'link') ?? '';
+    const guid = tag(block, 'guid') ?? '';
+    const idMatch = (link + ' ' + guid).match(/(\d{4}\.\d{4,5})(v\d+)?/) ?? (link + ' ' + guid).match(/([a-z-]+(?:\.[A-Z]{2})?\/\d{7})(v\d+)?/);
+    if (!idMatch) continue;
+    const id = idMatch[1];
+    const title = squash(decodeEntities(tag(block, 'title') ?? ''));
+    let desc = decodeEntities(tag(block, 'description') ?? '');
+    const absIdx = desc.indexOf('Abstract:');
+    if (absIdx >= 0) desc = desc.slice(absIdx + 'Abstract:'.length);
+    const abstract = squash(desc.replace(/<[^>]+>/g, ' '));
+    const creators = decodeEntities(tag(block, 'dc:creator') ?? '');
+    const authors = creators.split(/,\s*|\s+and\s+/).map(squash).filter(Boolean);
+    const categories = [...block.matchAll(/<category(?:\s[^>]*)?>([\s\S]*?)<\/category>/g)].map((m) => squash(decodeEntities(m[1])));
+    const announce = squash(tag(block, 'arxiv:announce_type') ?? (desc.match(/Announce Type:\s*([\w-]+)/)?.[1] ?? 'new'));
+    if (!title || !abstract) continue;
+    out.push({ id, title, abstract, authors, categories, announce_type: announce });
+  }
+  return out;
+}
+
+export async function fetchArxivListing(categories: string[]): Promise<Candidate[]> {
+  if (!categories.length) return [];
+  const url = `https://rss.arxiv.org/rss/${categories.map(encodeURIComponent).join('+')}`;
+  const res = await fetch(url, { headers: { 'User-Agent': UA } });
+  if (!res.ok) throw new Error(`arXiv RSS ${res.status}`);
+  const xml = await res.text();
+  // De-duplicate (a paper can appear once per listed category).
+  const seen = new Map<string, Candidate>();
+  for (const c of parseArxivRss(xml)) if (!seen.has(c.id)) seen.set(c.id, c);
+  return [...seen.values()];
+}
+
+/** Parse an arXiv API (Atom) response, used to look up seed papers. */
+export function parseArxivAtom(xml: string): Candidate[] {
+  return xml.split('<entry>').slice(1).map((raw) => {
+    const block = raw.split('</entry>')[0];
+    const id = (tag(block, 'id') ?? '').match(/abs\/(.+?)(v\d+)?$/)?.[1] ?? '';
+    const authors = [...block.matchAll(/<name>([\s\S]*?)<\/name>/g)].map((m) => squash(decodeEntities(m[1])));
+    const categories = [...block.matchAll(/<category[^>]*term="([^"]+)"/g)].map((m) => m[1]);
+    return {
+      id,
+      title: squash(decodeEntities(tag(block, 'title') ?? '')),
+      abstract: squash(decodeEntities(tag(block, 'summary') ?? '')),
+      authors,
+      categories,
+    };
+  }).filter((c) => c.id && c.title);
+}
+
+export async function lookupArxiv(ids: string[]): Promise<Candidate[]> {
+  if (!ids.length) return [];
+  const url = `https://export.arxiv.org/api/query?id_list=${ids.map(encodeURIComponent).join(',')}&max_results=${ids.length}`;
+  const res = await fetch(url, { headers: { 'User-Agent': UA } });
+  if (!res.ok) throw new Error(`arXiv API ${res.status}`);
+  return parseArxivAtom(await res.text());
+}
+
+export interface FullText {
+  text: string;
+  figure: string | null;
+}
+
+/** Extract readable text and the first figure from an arXiv HTML (LaTeXML) page. */
+export function extractArxivHtml(html: string, pageUrl: string, maxChars: number): FullText {
+  let base = pageUrl.endsWith('/') ? pageUrl : `${pageUrl}/`;
+  const baseTag = html.match(/<base\s+href="([^"]+)"/i)?.[1];
+  if (baseTag) base = new URL(baseTag, pageUrl).toString();
+
+  let figure: string | null = null;
+  const fig = html.match(/<figure[^>]*>[\s\S]*?<img[^>]+src="([^"]+)"/i);
+  if (fig) {
+    try { figure = new URL(fig[1], base).toString(); } catch { figure = null; }
+  }
+
+  let body = html;
+  const article = html.match(/<article[\s\S]*<\/article>/i);
+  if (article) body = article[0];
+  body = body
+    .replace(/<(script|style|nav|header|footer|math|svg)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<section[^>]*class="[^"]*ltx_bibliography[\s\S]*?<\/section>/gi, ' ')
+    .replace(/<\/(p|h\d|li|div|section|figcaption)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ');
+  const text = decodeEntities(body).replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+  return { text: text.slice(0, maxChars), figure };
+}
+
+export async function fetchArxivFullText(id: string, maxChars: number): Promise<FullText | null> {
+  const res = await fetch(`https://arxiv.org/html/${id}`, {
+    headers: { 'User-Agent': UA },
+    redirect: 'follow',
+  });
+  if (!res.ok) return null;
+  const html = await res.text();
+  if (!html.includes('ltx_')) return null; // not a LaTeXML render
+  return extractArxivHtml(html, res.url || `https://arxiv.org/html/${id}/`, maxChars);
+}
