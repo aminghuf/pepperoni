@@ -8,6 +8,8 @@ export interface Settings {
   // Sources
   categories: string[];
   includeHF: boolean;
+  /** Weekdays with no arXiv announcement: build the edition from Hugging Face instead of skipping. */
+  hfFallback: boolean;
   skipReplacements: boolean;
   excludeKeywords: string[];
   // Ranking
@@ -58,6 +60,8 @@ export interface Settings {
   persianDailyCap: number;
   // Internal
   cacheVersion: number;
+  /** Transient, set per delivery: a one-line note about this edition (never stored). */
+  editionNote?: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -71,6 +75,7 @@ export const DEFAULT_SETTINGS: Settings = {
     'cs.DC', 'cs.SE', 'cs.CE',
   ],
   includeHF: true,
+  hfFallback: true,
   skipReplacements: true,
   excludeKeywords: [],
   dailyCount: 10,

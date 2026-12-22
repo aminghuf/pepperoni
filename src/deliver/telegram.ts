@@ -9,7 +9,7 @@ const LIMIT = 3900;
 export function buildTelegram(s: Settings, date: string, items: Item[], weekly: WeeklyContent | null): string[] {
   const url = s.siteUrl.replace(/\/$/, '');
   const blocks: string[] = [];
-  blocks.push(`📚 <b>${e(s.siteTitle)}</b>\n${e(fmtDate(date))} · ${items.length} papers\n<a href="${url}/day/${date}">Open today's feed</a>`);
+  blocks.push(`📚 <b>${e(s.siteTitle)}</b>\n${e(fmtDate(date))} · ${items.length} papers\n<a href="${url}/day/${date}">Open today's feed</a>${s.editionNote ? `\n<i>${e(s.editionNote)}</i>` : ''}`);
   if (weekly) {
     blocks.push(`🗞 <b>Weekly: ${e(weekly.en.title)}</b>\n${e(weekly.en.body.slice(0, 900))}${weekly.fa ? `\n\n‏<b>${e(weekly.fa.title)}</b>\n‏${e(weekly.fa.body.slice(0, 900))}` : ''}`);
   }
@@ -61,7 +61,7 @@ export function buildTelegramChannel(s: Settings, date: string, items: Item[], w
     // Article-led post: the Instant View article carries the explanations; the post is a clean index.
     const title = (it: Item, label: string) => `${label} <a href="${url}/paper/${encodeURIComponent(it.id)}">${e(it.title)}</a>`;
     const blocks = [
-      `📚 <b>${e(s.siteTitle)}</b> · ${e(fmtDate(date))}\n<a href="${articleUrl}">📖 Read today's article</a> · ${daily.length} papers, explained simply`,
+      `📚 <b>${e(s.siteTitle)}</b> · ${e(fmtDate(date))}\n<a href="${articleUrl}">📖 Read today's article</a> · ${daily.length} papers, explained simply${s.editionNote ? `\n<i>${e(s.editionNote)}</i>` : ''}`,
       daily.map((it, i) => title(it, `${i + 1}.`)).join('\n'),
       ...(classics.length ? [`📜 <b>Worth revisiting</b>\n${classics.map((it) => title(it, `${it.year ?? ''}`)).join('\n')}`] : []),
       ...(weekly ? [`🗞 <b>Weekly briefing:</b> <a href="${url}/weekly/${date}">${e(weekly.en.title)}</a>`] : []),
@@ -70,7 +70,7 @@ export function buildTelegramChannel(s: Settings, date: string, items: Item[], w
     return pack(blocks);
   }
   const blocks: string[] = [
-    `📚 <b>${e(s.siteTitle)}</b> · ${e(fmtDate(date))}\n${daily.length} papers picked today · <a href="${url}/day/${date}">read the full edition</a>`,
+    `📚 <b>${e(s.siteTitle)}</b> · ${e(fmtDate(date))}\n${daily.length} papers picked today · <a href="${url}/day/${date}">read the full edition</a>${s.editionNote ? `\n<i>${e(s.editionNote)}</i>` : ''}`,
     ...daily.map((it, i) => line(it, `${i + 1}.`)),
   ];
   if (classics.length) {

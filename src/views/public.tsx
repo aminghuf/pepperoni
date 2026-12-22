@@ -148,7 +148,7 @@ interface FeedProps {
   items: Item[];
   admin: boolean;
   fb: Map<string, number>;
-  stats: { candidates?: number; fetched?: number; selected?: number } | null;
+  stats: { candidates?: number; fetched?: number; selected?: number; hfFallback?: boolean } | null;
   interests: Interest[];
   weekly: { date: string; content: WeeklyContent } | null;
   nav: { prev: string | null; next: string | null };
@@ -170,9 +170,11 @@ export const FeedPage: FC<FeedProps> = ({ s, date, items: all, admin, fb, stats,
           <span class="l-fa" dir="rtl">{date ? fmtDate(date, 'fa') : 'به‌زودی'}</span>
         </h1>
         {home ? <Bi en={s.taglineEn} fa={s.taglineFa} class="hero-tag" /> : null}
+        {stats?.hfFallback ? <p class="edition-note">arXiv published no new papers today, so this edition comes from Hugging Face's trending papers.</p> : null}
         {stats && date ? (
           <div class="stats">
             {stats.fetched ? <div><b>{stats.fetched.toLocaleString('en')}</b><span>papers scanned</span></div> : null}
+            {stats.hfFallback && stats.candidates ? <div><b>{stats.candidates}</b><span>trending on Hugging Face</span></div> : null}
             <div><b>{items.length}</b><span>picked for you</span></div>
             <div><b>{items.filter((i) => i.deep).length}</b><span>read in full</span></div>
             <div><b>2</b><span>languages</span></div>

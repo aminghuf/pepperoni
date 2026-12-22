@@ -59,6 +59,7 @@ export function buildEmail(s: Settings, date: string, items: Item[], weekly: Wee
     <div style="font:600 13px Arial;letter-spacing:.1em;text-transform:uppercase;color:#c2410c;">${e(s.siteTitle)}</div>
     <div style="font:600 26px/1.25 Georgia,serif;color:#1c1917;margin-top:6px;">${e(fmtDate(date))}</div>
     <div style="font:14px Arial;color:#78716c;margin-top:4px;">${items.filter((i) => i.kind !== 'classic').length} papers picked for you · <a href="${url}/day/${date}" style="color:#c2410c;">open in browser</a></div>
+    ${s.editionNote ? `<div style="font:13px Arial;color:#92400e;background:#fffbeb;border-radius:8px;padding:8px 10px;margin-top:10px;">${e(s.editionNote)}</div>` : ''}
   </td></tr>
   ${weeklyHtml}${cards}
   <tr><td style="font:12px Arial;color:#a8a29e;padding:12px 4px;">Generated with DeepSeek from arXiv and Hugging Face papers. Summaries can contain mistakes: check the paper before relying on a number.</td></tr>

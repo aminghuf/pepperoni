@@ -327,3 +327,25 @@ describe('LaTeX accents in names', () => {
     expect(delatex('Plain Name')).toBe('Plain Name');
   });
 });
+
+describe('Hugging Face fallback edition', () => {
+  it('carries the edition note into email, Telegram, channel post and article', async () => {
+    const { HF_NOTE } = await import('../src/pipeline');
+    const { buildTelegramChannel } = await import('../src/deliver/telegram');
+    const { buildArticle } = await import('../src/deliver/telegraph');
+    const s = { ...DEFAULT_SETTINGS, editionNote: HF_NOTE };
+    const it0 = { id: '2612.40001', run_date: '2026-12-22', rank: 1, status: 'ready', attempts: 0, deep: 0, title: 'T', abstract: 'a', authors: ['A'],
+      categories: [], hf_upvotes: 12, code_url: null, thumb_url: null, score_sim: 0.5, score_llm: 8, score: 0.8, topic: 'X', reason: null,
+      summary: { ...mockSummary('T'), fa: null }, model: 'm', prompt_version: 'v2', created_at: '', kind: 'daily', year: null, citations: null } as Item;
+    expect(buildEmail(s, '2026-12-22', [it0], null).html).toContain('Hugging Face');
+    expect(buildTelegram(s, '2026-12-22', [it0], null)[0]).toContain('Hugging Face');
+    expect(buildTelegramChannel(s, '2026-12-22', [it0], null, 'https://telegra.ph/x')[0]).toContain('Hugging Face');
+    expect(buildTelegramChannel(s, '2026-12-22', [it0], null)[0]).toContain('Hugging Face');
+    expect(JSON.stringify(buildArticle(s, '2026-12-22', [it0], null))).toContain('Hugging Face');
+    expect(buildEmail(DEFAULT_SETTINGS, '2026-12-22', [it0], null).html).not.toContain("Hugging Face's trending");
+  });
+  it('is on by default and editionNote is never a saved setting', () => {
+    expect(DEFAULT_SETTINGS.hfFallback).toBe(true);
+    expect('editionNote' in coerceSettings({ editionNote: 'x' })).toBe(false);
+  });
+});

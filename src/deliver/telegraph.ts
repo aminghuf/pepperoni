@@ -63,6 +63,7 @@ export function buildArticle(s: Settings, date: string, items: Item[], weekly: W
   const classics = items.filter((x) => x.kind === 'classic');
   const intro = `${daily.length} papers picked${scanned ? ` from ${scanned.toLocaleString('en')} new on arXiv and Hugging Face` : ''}, ranked against my interests and explained simply.`;
   const nodes: TNode[] = [p(intro, ' ', a(`${url}/day/${date}`, 'Open the full edition'), ' · ', a(`${url}/rss.xml`, 'RSS'))];
+  if (s.editionNote) nodes.push({ tag: 'aside', children: [s.editionNote] });
   if (daily.length) {
     nodes.push({ tag: 'ol', children: daily.map((it): TNode => ({ tag: 'li', children: [it.title, it.topic ? ` (${it.topic})` : ''] })) });
   }

@@ -15,7 +15,7 @@ export const AdminLayout: FC<{ s: Settings; path: string; title: string; childre
       <title>{title} · Admin · {s.siteTitle}</title>
       <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&family=Fraunces:opsz,wght@9..144,600&display=swap" />
-      <link rel="stylesheet" href="/styles.css?v=6" />
+      <link rel="stylesheet" href="/styles.css?v=7" />
       <script>{raw(`(function(){try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}})();`)}</script>
     </head>
     <body class="admin">
@@ -50,7 +50,7 @@ export const LoginPage: FC<{ s: Settings; error?: string; configured: boolean }>
     <head>
       <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="robots" content="noindex" />
       <title>Log in · {s.siteTitle}</title>
-      <link rel="stylesheet" href="/styles.css?v=6" />
+      <link rel="stylesheet" href="/styles.css?v=7" />
     </head>
     <body class="admin login-body">
       <form class="login card-box" method="post" action="/admin/login">
@@ -220,6 +220,7 @@ export const SettingsPage: FC<{ s: Settings; flash?: string }> = ({ s, flash }) 
       <fieldset class="card-box"><legend>Sources</legend>
         <Field label="arXiv categories" hint="One per line or comma separated. Full list: arxiv.org/category_taxonomy"><textarea name="categories" rows={4} class="mono">{s.categories.join(', ')}</textarea></Field>
         <label class="check"><input type="checkbox" name="includeHF" checked={s.includeHF} /> Include Hugging Face Daily Papers (adds popular papers and upvotes)</label>
+        <label class="check"><input type="checkbox" name="hfFallback" checked={s.hfFallback} /> On weekdays when arXiv publishes nothing (holidays, delays), build the edition from Hugging Face instead of skipping</label>
         <label class="check"><input type="checkbox" name="skipReplacements" checked={s.skipReplacements} /> Skip updated versions of older papers</label>
         <Field label="Exclude keywords" hint="Papers whose title or abstract contains any of these are dropped."><textarea name="excludeKeywords" rows={2}>{s.excludeKeywords.join(', ')}</textarea></Field>
       </fieldset>

@@ -44,7 +44,7 @@ export const Layout: FC<PageProps> = ({ s, title, description, path, admin, chil
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
         <link rel="stylesheet" href={FONTS} />
-        <link rel="stylesheet" href="/styles.css?v=6" />
+        <link rel="stylesheet" href="/styles.css?v=7" />
         <script>{raw(BOOT)}</script>
       </head>
       <body class={admin ? 'is-admin' : ''}>

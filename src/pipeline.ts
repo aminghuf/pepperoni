@@ -39,6 +39,7 @@ interface Stats {
   backfill?: boolean;
   classics?: number;
   telegraph?: Article;
+  hfFallback?: boolean;
 }
 
 interface Ctx {
@@ -213,6 +214,7 @@ async function stageFetch(ctx: Ctx): Promise<Stage> {
   if (why) {
     const lastTry = (ctx.stats.fetchTries ?? 0) + 1 >= MAX_FETCH_TRIES;
     // On the last check, use a thin listing rather than nothing (never an unchanged one).
+    if (lastTry && !fresh.length && ctx.s.hfFallback && isWeekday(ctx.date)) return fetchHFFallback(ctx, why);
     if (!(lastTry && fresh.length > 0 && !unchanged)) return waitForListing(ctx, why);
     log(ctx, `${why}; last check, using it anyway.`);
   }
@@ -232,6 +234,26 @@ async function fetchBackfill(ctx: Ctx): Promise<Stage> {
   log(ctx, `Past-day test for ${date}: arXiv API returned ${listing.length} papers submitted ${from.toISOString().slice(0, 16)} to ${to.toISOString().slice(0, 16)} UTC.`);
   const hf = s.includeHF ? await fetchHFDaily([date, addDays(date, -1)]) : [];
   return storeCandidates(ctx, listing.length, listing, hf);
+}
+
+function isWeekday(ymd: string): boolean {
+  const d = new Date(`${ymd}T12:00:00Z`).getUTCDay();
+  return d >= 1 && d <= 5;
+}
+
+/** arXiv announced nothing today (holiday or delay): build the edition from Hugging Face's trending papers. */
+async function fetchHFFallback(ctx: Ctx, why: string): Promise<Stage> {
+  const { env, date } = ctx;
+  ctx.stats.fetchTries = (ctx.stats.fetchTries ?? 0) + 1;
+  delete ctx.stats.retryAt;
+  const hf = env.MOCK_SOURCES === '1' ? [] : await fetchHFDaily([date, addDays(date, -1), addDays(date, -2)]);
+  if (!hf.length) {
+    log(ctx, `${why}; Hugging Face has no papers either, skipping today.`);
+    return skipOrWeekly(ctx);
+  }
+  ctx.stats.hfFallback = true;
+  log(ctx, `${why} after ${ctx.stats.fetchTries} checks; building today's edition from ${hf.length} Hugging Face papers instead.`);
+  return storeCandidates(ctx, 0, hf, []);
 }
 
 async function storeCandidates(ctx: Ctx, listed: number, arxiv: Candidate[], hf: Candidate[]): Promise<Stage> {
@@ -569,13 +591,16 @@ async function stageWeekly(ctx: Ctx): Promise<Stage> {
   return 'deliver';
 }
 
+export const HF_NOTE = "arXiv published no new papers today, so this edition comes from Hugging Face's trending papers.";
+
 async function stageDeliver(ctx: Ctx): Promise<Stage> {
-  const { env, s, date } = ctx;
+  const { env, date } = ctx;
   const items = (await itemsForDate(env, date)).filter((i) => i.status === 'ready' || i.status === 'failed');
   const weeklyRow = await env.DB.prepare('SELECT content FROM weekly WHERE week_end = ?').bind(date).first<{ content: string }>();
   const weekly = weeklyRow ? parseJSON<WeeklyContent | null>(weeklyRow.content, null) : null;
   const d = (ctx.stats.delivery ??= {});
   if (!items.length && !weekly) return 'done';
+  const s = ctx.stats.hfFallback ? { ...ctx.s, editionNote: HF_NOTE } : ctx.s;
 
   const channels: [string, boolean, () => Promise<void>][] = [
     ['email', s.emailEnabled, () => sendEmailDigest(env, s, date, items, weekly)],

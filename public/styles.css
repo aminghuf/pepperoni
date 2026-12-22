@@ -253,3 +253,4 @@ html[data-lang="fa"] .l-en.l-only { display: revert !important; }
 .fa-btn[disabled] { opacity: .6; cursor: progress; }
 .weekly-banner .fa-btn { margin-top: 6px; }
 .show-fa span.l-en + span.l-fa { margin-left: .55em; padding-left: .55em; border-left: 1px solid color-mix(in srgb, currentColor 35%, transparent); }
+.edition-note { display: inline-block; margin: 6px 0 0; padding: 6px 12px; border-radius: 10px; font-size: 14px; background: color-mix(in srgb, #f59e0b 14%, transparent); color: var(--ink-2); }
