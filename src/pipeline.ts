@@ -253,12 +253,12 @@ async function fetchHFFallback(ctx: Ctx, why: string): Promise<Stage> {
   }
   ctx.stats.hfFallback = true;
   log(ctx, `${why} after ${ctx.stats.fetchTries} checks; building today's edition from ${hf.length} Hugging Face papers instead.`);
-  return storeCandidates(ctx, 0, hf, []);
+  return storeCandidates(ctx, 0, [], hf, true);
 }
 
-async function storeCandidates(ctx: Ctx, listed: number, arxiv: Candidate[], hf: Candidate[]): Promise<Stage> {
+async function storeCandidates(ctx: Ctx, listed: number, arxiv: Candidate[], hf: Candidate[], hfOnly = false): Promise<Stage> {
   const { env, s, date } = ctx;
-  let all = mergeCandidates(arxiv, hf, s.includeHF);
+  let all = mergeCandidates(arxiv, hf, s.includeHF || hfOnly);
 
   // Never feature the same paper twice.
   const featured = new Set<string>();
