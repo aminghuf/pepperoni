@@ -40,6 +40,15 @@ Reader features: EN / فا / both toggle, dark mode, keyboard navigation (`j`/`k
 4. Open `https://feed.aminghuf.com/admin`, review Interests and Settings (timezone and run time), then press **Run now**.
 5. Telegram (optional): create a bot with @BotFather, add it as an admin to your channel, put the token in `.env`, redeploy, then set the chat ID (e.g. `@yourchannel`) in Settings → Delivery and enable Telegram.
 
+### Automatic deploys
+
+Every push to `main` that passes the tests is deployed by GitHub Actions: it builds the `Dockerfile` (pinned Node and wrangler) and runs `npm run deploy` inside it. Add these repository secrets under Settings → Secrets and variables → Actions:
+
+- `CLOUDFLARE_API_TOKEN` (required)
+- `CLOUDFLARE_ACCOUNT_ID` (optional if the token sees exactly one account)
+
+App secrets such as `DEEPSEEK_API_KEY` are not sent by CI; the values already on the Worker are kept. To change one, run `npm run deploy` locally or edit it in the Cloudflare dashboard.
+
 ### Plan note
 
 The Workers **Free** plan allows 10 ms of CPU per invocation, which is too little for parsing ~2,000 abstracts reliably. Use **Workers Paid** ($5/month) and uncomment `limits.cpu_ms` in `wrangler.jsonc`.

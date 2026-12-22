@@ -1,0 +1,11 @@
+.git
+.github
+node_modules
+.wrangler
+dist
+.env
+.env.*
+.dev.vars
+.secrets.tmp.json
+*.log
+src/assets.generated.ts
